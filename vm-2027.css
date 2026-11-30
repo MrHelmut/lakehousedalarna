@@ -10,3 +10,9 @@
 #house,#getting-here,#guest-review{scroll-margin-top:calc(var(--mobile-nav-height,80px) + 24px)}
 @media(max-width:1000px){.seo-hero{padding-top:calc(var(--mobile-nav-height,170px) + 32px)}}
 @media(max-width:700px){.vm-cta{width:100%;line-height:1.4;padding:16px 20px}.vm-facts span{font-size:14px}.seo-hero h1{font-size:clamp(34px,9vw,60px)}}
+
+.vm-house-feature{display:grid;grid-template-columns:minmax(240px,360px) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center;max-width:1120px;margin:auto}
+.vm-house-feature .vm-house-portrait{display:block;width:100%;height:auto;border-radius:16px}
+.vm-house-feature .seo-intro{text-align:left;max-width:none;margin:0}
+.vm-house-feature .vm-facts{justify-content:flex-start}
+@media(max-width:700px){.vm-house-feature{grid-template-columns:1fr;gap:28px}.vm-house-feature .vm-house-portrait{max-width:420px;margin:auto}}
