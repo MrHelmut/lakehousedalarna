@@ -221,6 +221,22 @@ function nightsBetween(checkIn, checkOut) {
     return nights > 0 ? nights : null;
 }
 
+// Minimum stay is determined by arrival date, matching the Airbnb calendar.
+function minimumStay(checkIn) {
+    return (checkIn >= "2027-02-21" && checkIn <= "2027-02-27")
+        || (checkIn >= "2027-03-04" && checkIn <= "2027-03-06") ? 3 : 2;
+}
+
+function minimumStayMessage(checkIn) {
+    const nights = minimumStay(checkIn);
+    return ({
+        sv: `Minst ${nights} nätter vid vald ankomst. Välj ett senare utcheckningsdatum.`,
+        en: `Minimum ${nights} nights for this arrival date. Choose a later check-out date.`,
+        de: `Mindestens ${nights} Nächte bei diesem Anreisedatum. Wählen Sie ein späteres Abreisedatum.`,
+        nl: `Minimaal ${nights} nachten bij deze aankomstdatum. Kies een latere vertrekdatum.`
+    })[currentLanguage()] || `Minimum ${nights} nights for this arrival date. Choose a later check-out date.`;
+}
+
 function formatSek(amount) {
     return new Intl.NumberFormat(currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "sv" ? "sv-SE" : currentLanguage() === "de" ? "de-DE" : "en-GB", {
         style: "currency",
@@ -306,10 +322,12 @@ function validateSelection() {
     const startBlocked = checkIn && (checkIn < today || isUnavailable(parseDateKey(checkIn)));
     const rangeBlocked = checkIn && checkOut && hasUnavailableBetween(checkIn, checkOut);
     const endInvalid = checkOut && (!nightsBetween(checkIn, checkOut) || rangeBlocked);
+    const tooShort = checkIn && checkOut && nightsBetween(checkIn, checkOut) < minimumStay(checkIn);
+    checkOutInput.min = checkIn ? toDateKey(addDays(parseDateKey(checkIn), minimumStay(checkIn))) : coverageStart;
     checkInInput.setCustomValidity(startBlocked ? tr("These dates are unavailable. Choose other dates.") : "");
-    checkOutInput.setCustomValidity(endInvalid ? tr("These dates are unavailable. Choose other dates.") : "");
+    checkOutInput.setCustomValidity(endInvalid ? tr("These dates are unavailable. Choose other dates.") : tooShort ? minimumStayMessage(checkIn) : "");
     const ready = availabilityLoaded && !availabilityLoadFailed && coverageStart && coverageEnd;
-    const valid = Boolean(ready && checkIn && checkOut && getSelectedGuests() && !startBlocked && !endInvalid);
+    const valid = Boolean(ready && checkIn && checkOut && getSelectedGuests() && !startBlocked && !endInvalid && !tooShort);
     form.querySelector("button[type='submit']").disabled = !valid || requestSending || requestComplete;
     sendRequestLink.setAttribute("aria-disabled", String(!valid));
     return valid;
@@ -381,7 +399,8 @@ function updateSummary() {
     const guests = getSelectedGuests();
     const nights = nightsBetween(checkIn, checkOut);
     const unavailable = hasUnavailableBetween(checkIn, checkOut);
-    const estimate = getStayEstimate(checkIn, checkOut, guests);
+    const tooShort = nights && nights < minimumStay(checkIn);
+    const estimate = tooShort ? null : getStayEstimate(checkIn, checkOut, guests);
     updatePromoStatus(availabilityLoaded && !availabilityLoadFailed && guests && !unavailable ? estimate : null);
 
     document.querySelectorAll("[data-price-breakdown] strong").forEach(element => {
@@ -425,6 +444,14 @@ function updateSummary() {
         priceEstimate.textContent = tr("Check dates");
         priceDetails.textContent = tr("Check-out must be after check-in.");
         seasonNote.textContent = tr("Please choose a later check-out date.");
+        return;
+    }
+
+    if (tooShort) {
+        summaryStatus.textContent = nightLabel(minimumStay(checkIn));
+        priceEstimate.textContent = tr("Check dates");
+        priceDetails.textContent = minimumStayMessage(checkIn);
+        seasonNote.textContent = "";
         return;
     }
 

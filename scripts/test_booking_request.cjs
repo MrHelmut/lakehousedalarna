@@ -19,6 +19,28 @@ function setup(){
 }
 (async()=>{
  let p=setup();
+ // Arrival-based minimums must block requests, including manually entered dates.
+ for (const [arrival,departure,valid] of [
+   ['2027-04-01','2027-04-02',false], ['2027-04-01','2027-04-03',true],
+   ['2027-02-21','2027-02-23',false], ['2027-02-24','2027-02-27',true],
+   ['2027-02-27','2027-03-01',false], ['2027-02-28','2027-03-02',true],
+   ['2027-03-03','2027-03-05',true], ['2027-03-04','2027-03-06',false],
+   ['2027-03-05','2027-03-08',true], ['2027-03-06','2027-03-08',false],
+   ['2027-03-07','2027-03-09',true]
+ ]) {
+   p=setup();
+   p.node('[data-check-in]').value=arrival;
+   p.node('[data-check-out]').value=departure;
+   p.run('updateSummary()');
+   assert.equal(p.run('validateSelection()'),valid,arrival+' '+departure);
+   assert.equal(p.node("button[type='submit']").disabled,!valid);
+   if(!valid) {
+     assert.match(p.node('[data-price-details]').textContent,/Minimum [23] nights/);
+     await p.submit();
+     assert.equal(p.posts.length,0);
+   }
+ }
+ p=setup();
  p.run('selectDate("2027-04-10"); selectDate("2027-04-12")');
  assert(!p.events.includes('lakehouse-booking-start'));
  assert.equal(p.events.filter(e=>e==='lakehouse-booking-dates-selected').length,1);
