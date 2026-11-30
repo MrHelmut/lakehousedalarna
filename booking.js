@@ -21,33 +21,6 @@ const summarySeason = document.querySelector("[data-summary-season]");
 const summaryStatus = document.querySelector("[data-summary-status]");
 const seasonNote = document.querySelector("[data-season-note]");
 
-// Keep the existing offer available in every booking language, with unchanged rules.
-const promoWords = {
-    sv: { heading: "Har ni en rabattkod?", label: "Rabattkod", apply: "Använd", invalid: "Rabattkoden känns inte igen.", saved: "Du sparar", before: "Pris före rabatt", conditions: "Välj sju lediga nätter med incheckning tidigast 21 februari och utcheckning senast 9 mars 2027 samt antal gäster." },
-    en: { heading: "Have a discount code?", label: "Discount code", apply: "Apply", invalid: "Discount code not recognised.", saved: "You save", before: "Price before discount", conditions: "Select seven available nights with arrival on or after 21 February and departure on or before 9 March 2027, and the number of guests." },
-    de: { heading: "Haben Sie einen Rabattcode?", label: "Rabattcode", apply: "Anwenden", invalid: "Rabattcode nicht erkannt.", saved: "Sie sparen", before: "Preis vor Rabatt", conditions: "Wählen Sie sieben verfügbare Nächte mit Anreise frühestens am 21. Februar und Abreise spätestens am 9. März 2027 sowie die Gästezahl." },
-    nl: { heading: "Heeft u een kortingscode?", label: "Kortingscode", apply: "Toepassen", invalid: "Kortingscode niet herkend.", saved: "U bespaart", before: "Prijs vóór korting", conditions: "Kies zeven beschikbare nachten met aankomst op of na 21 februari en vertrek uiterlijk op 9 maart 2027, en het aantal gasten." }
-};
-function promotionText() { return promoWords[currentLanguage()] || promoWords.en; }
-function promotionRequestText(estimate) {
-    const labels = {
-        sv: ["Rabattkod", "VM-rabatt", "Beräknat totalpris efter rabatt"],
-        en: ["Discount code", "World Championships discount", "Estimated total after discount"],
-        de: ["Rabattcode", "WM-Rabatt", "Geschätzter Gesamtpreis nach Rabatt"],
-        nl: ["Kortingscode", "WK-korting", "Geschat totaal na korting"]
-    }[currentLanguage()] || ["Discount code", "World Championships discount", "Estimated total after discount"];
-    return `${labels[0]}: ${estimate.promoCode}\n${labels[1]}: ${formatSek(estimate.promoDiscount)}\n${labels[2]}: ${formatSek(estimate.total)}`;
-}
-if (!document.querySelector("[data-promo-panel]")) {
-    const words = promotionText();
-    document.querySelector("[data-price-breakdown]")?.insertAdjacentHTML("afterend",
-        `<details data-promo-panel data-no-translate><summary>${words.heading}</summary><label for="booking-promo-code">${words.label}</label><input id="booking-promo-code" data-promo-code type="text" autocomplete="off" maxlength="24" spellcheck="false"><button type="button" data-apply-promo>${words.apply}</button><p data-promo-status role="status"></p></details>`);
-}
-const promoInput = document.querySelector("[data-promo-code]");
-const promoStatus = document.querySelector("[data-promo-status]");
-const vmPromotion = { code: "SKIDVM", start: "2027-02-21", end: "2027-03-09", nights: 7, rate: 0.10 };
-let enteredPromoCode = "";
-
 const bookingEmail = "alexander_hjelm@hotmail.com";
 [
     helpText,
@@ -257,12 +230,18 @@ function getNightPrice(date, guests = "", stayNights = 0) {
     const base = pricing.nightlyPrices[key.slice(0, 7)]?.[date.getDate() - 1];
     if (!Number.isFinite(base)) return null;
     const extraGuests = Math.max(0, (Number(guests) || 1) - pricing.includedGuests);
-    const airbnbAmount = base + extraGuests * pricing.extraGuestNightly;
+    const vmNight = key >= "2027-02-24" && key < "2027-03-10";
+    const airbnbLengthRate = vmNight ? (stayNights >= 28 ? pricing.monthlyDiscount : stayNights >= 7 ? 0.10 : 0) : 0;
+    const airbnbAmount = base * (1 - airbnbLengthRate) + extraGuests * pricing.extraGuestNightly;
+    if (vmNight) {
+        const discount = airbnbAmount * 0.10;
+        return { airbnbAmount, discountRate: 0.10, discount, amount: Math.round((airbnbAmount - discount) * 100) / 100 };
+    }
     const discountRate = (pricing.directDiscountExclusions || []).some(range => key >= range.start && key < range.end) ? 0 : stayNights >= 28 ? pricing.monthlyDiscount : pricing.directDiscount;
     return { airbnbAmount, discountRate, discount: base * discountRate, amount: Math.round((airbnbAmount - base * discountRate) * 100) / 100 };
 }
 
-function getStayEstimate(checkIn, checkOut, guests, promoCode = enteredPromoCode) {
+function getStayEstimate(checkIn, checkOut, guests) {
     const nights = nightsBetween(checkIn, checkOut);
     if (!nights) return null;
     let airbnbSubtotal = 0;
@@ -274,18 +253,14 @@ function getStayEstimate(checkIn, checkOut, guests, promoCode = enteredPromoCode
         discountSubtotal += price.discount;
     }
     const lengthDiscount = nights >= 28 ? pricing.monthlyDiscount : 0;
-    // Apply one direct discount to the base price; guest fees are unchanged.
+    // VM comparison includes Airbnb length discounts; cleaning and linen are unchanged.
     const comparisonCents = Math.round(airbnbSubtotal * 100);
     const discountCents = Math.round(discountSubtotal * 100);
     const accommodation = (comparisonCents - discountCents) / 100;
     const cleaning = pricing.cleaning;
     const linen = (Number(guests) || 0) * pricing.linenPerGuest;
-    const totalBeforePromo = Math.round((accommodation + cleaning + linen) * 100) / 100;
-    const applies = promoCode === vmPromotion.code && nights === vmPromotion.nights
-        && checkIn >= vmPromotion.start && checkOut <= vmPromotion.end && discountCents === 0;
-    const promoDiscount = applies ? Math.round(totalBeforePromo * 100 * vmPromotion.rate) / 100 : 0;
-    const total = Math.round((totalBeforePromo - promoDiscount) * 100) / 100;
-    return { total, totalBeforePromo, promoDiscount, promoCode: applies ? vmPromotion.code : "", accommodation, cleaning, linen, comparison: comparisonCents / 100,
+    const total = Math.round((accommodation + cleaning + linen) * 100) / 100;
+    return { total, accommodation, cleaning, linen, comparison: comparisonCents / 100,
         directDiscount: discountCents / 100, lengthDiscount, nights,
         average: accommodation / nights, labels: [] };
 }
@@ -293,6 +268,8 @@ function getStayEstimate(checkIn, checkOut, guests, promoCode = enteredPromoCode
 function getSeasonSummary() {
     return tr("Direct booking rate");
 }
+
+function bookingPriceNote() { return ({"sv":"Under VM 24 februari–9 mars är boendekostnaden 10 % lägre vid direktbokning än vårt Airbnb-pris, även efter veckorabatt från sju nätter. Städning 850 kr per vistelse och sängkläder 150 kr per gäst tillkommer och ingår i totalpriset. Ingen rabattkod behövs. Övriga datum har separata prisregler.","en":"For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules.","de":"Vom 24. Februar bis 9. März ist der Unterkunftspreis bei Direktbuchung 10 % niedriger als unser Airbnb-Preis, auch nach dem Wochenrabatt ab sieben Nächten. Reinigung von 850 SEK pro Aufenthalt und Bettwäsche von 150 SEK pro Gast kommen hinzu und sind im Gesamtpreis enthalten. Kein Rabattcode erforderlich. Für andere Termine gelten eigene Preisregeln.","nl":"Van 24 februari tot en met 9 maart is de verblijfprijs bij rechtstreeks boeken 10% lager dan onze Airbnb-prijs, ook na de weekkorting vanaf zeven nachten. Schoonmaak van SEK 850 per verblijf en beddengoed van SEK 150 per gast worden toegevoegd en zijn inbegrepen in het totaal. Geen kortingscode nodig. Voor andere data gelden aparte prijsregels."})[currentLanguage()] || "For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules."; }
 
 function getSeasonNote() {
     return tr("Final price is confirmed before booking.");
@@ -359,36 +336,6 @@ function isSelectedRangeDate(key) {
     return key >= checkInInput.value && key <= checkOutInput.value;
 }
 
-function updatePromoStatus(estimate) {
-    if (!promoStatus) return;
-    if (!enteredPromoCode) {
-        promoStatus.textContent = "";
-    } else if (enteredPromoCode !== vmPromotion.code) {
-        promoStatus.textContent = promotionText().invalid;
-    } else if (estimate?.promoCode) {
-        promoStatus.textContent = `SKIDVM · ${promotionText().saved} ${formatSek(estimate.promoDiscount)}. ${promotionText().before} ${formatSek(estimate.totalBeforePromo)}.`;
-    } else {
-        promoStatus.textContent = promotionText().conditions;
-    }
-}
-
-function applyPromoCode() {
-    enteredPromoCode = promoInput.value.trim().toUpperCase();
-    updateSummary();
-}
-
-document.querySelector("[data-apply-promo]")?.addEventListener("click", applyPromoCode);
-promoInput?.addEventListener("keydown", event => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    applyPromoCode();
-});
-promoInput?.addEventListener("input", () => {
-    if (!enteredPromoCode) return;
-    enteredPromoCode = "";
-    updateSummary();
-});
-
 function updateSummary() {
     window.lakeHouseEuro?.render(null, currentLanguage());
     validateSelection();
@@ -401,7 +348,6 @@ function updateSummary() {
     const unavailable = hasUnavailableBetween(checkIn, checkOut);
     const tooShort = nights && nights < minimumStay(checkIn);
     const estimate = tooShort ? null : getStayEstimate(checkIn, checkOut, guests);
-    updatePromoStatus(availabilityLoaded && !availabilityLoadFailed && guests && !unavailable ? estimate : null);
 
     document.querySelectorAll("[data-price-breakdown] strong").forEach(element => {
         const key = element.dataset.priceValue;
@@ -409,7 +355,7 @@ function updateSummary() {
     });
     const lengthNote = document.querySelector("[data-length-discount]");
     lengthNote.textContent = estimate && guests && !unavailable && estimate.lengthDiscount
-        ? tr("For stays of 28 nights or more, 30% off the nightly base price replaces the 10% direct discount. Christmas and the World Championships in Falun are excluded.", { percent: estimate.lengthDiscount * 100 }) : "";
+        ? bookingPriceNote() : "";
     summaryGuests.textContent = guests ? guestLabel(guests) : tr("Not selected");
     summaryNights.textContent = nights ? nightLabel(nights) : tr("Not selected");
     summarySeason.textContent = estimate ? getSeasonSummary(estimate.labels) : tr("Not selected");
@@ -435,7 +381,7 @@ function updateSummary() {
         summaryStatus.textContent = tr("Choose dates");
         priceEstimate.textContent = tr("Choose dates");
         priceDetails.textContent = tr("Choose dates and guests to see the total, including cleaning and bed linen.");
-        seasonNote.textContent = tr("Book directly for 10% off the nightly base price, or 30% for stays of 28 nights or more. Discounts cannot be combined and exclude Christmas and the World Championships in Falun. Cleaning is 850 SEK per stay and bed linen is 150 SEK per guest.");
+        seasonNote.textContent = bookingPriceNote();
         return;
     }
 
@@ -771,9 +717,7 @@ form.addEventListener("submit", async (event) => {
         "I understand that my stay is confirmed only after your personal booking confirmation.",
     ].join("\n");
 
-    const requestBody = estimate?.promoCode
-        ? `${body}\n\n${promotionRequestText(estimate)}`
-        : body;
+    const requestBody = body;
     const emailUrl = `mailto:${bookingEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(requestBody)}`;
     const emailFallback = document.querySelector("[data-email-fallback]");
     emailFallback.href = emailUrl;

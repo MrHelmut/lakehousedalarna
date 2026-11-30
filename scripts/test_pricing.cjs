@@ -17,6 +17,21 @@ for(const [m,p] of Object.entries(context.window.lakeHousePricing.nightlyPrices)
 }
 const night=(date,g=1)=>run(`getNightPrice(parseDateKey('${date}'),${g})`);
 const stay=(a,b,g)=>run(`getStayEstimate('${a}','${b}',${g})`);
+
+// Approved whole-stay totals: base reduction, weekly discount, direct advantage, unchanged fees.
+for (const [start,end,guests,direct,airbnb] of [
+ ['2027-02-24','2027-02-27',3,33937.6,37564],
+ ['2027-02-24','2027-02-27',6,36323.5,40165],
+ ['2027-02-24','2027-03-03',3,74805.7,82973],
+ ['2027-02-24','2027-03-03',6,79772.8,88442],
+ ['2027-02-24','2027-03-07',3,114142.9,126681],
+ ['2027-02-24','2027-03-07',6,121691.2,135018],
+ ['2027-03-05','2027-03-08',3,33937.6,37564],
+ ['2027-03-05','2027-03-08',6,36323.5,40165]
+]) { const quote=stay(start,end,guests);assert.equal(quote.total,direct);assert.equal(quote.comparison+quote.cleaning+quote.linen,airbnb); }
+assert(!source.includes('SKIDVM'));
+assert(!source.includes('data-promo'));
+console.log('PASS: all eight approved VM totals and removal of the promo code.');
 assert.equal(night('2026-09-28').airbnbAmount,3200);
 assert.equal(night('2026-10-20').airbnbAmount,3200);
 assert.equal(night('2026-10-26').airbnbAmount,3200);
@@ -27,11 +42,11 @@ assert.equal(night('2026-12-04').airbnbAmount,3200);
 assert.equal(night('2027-02-19').airbnbAmount,3200);
 assert.equal(night('2027-02-20').airbnbAmount,9000);
 assert.equal(night('2027-02-23').airbnbAmount,9000);
-assert.equal(night('2027-02-24').airbnbAmount,12900);
-assert.equal(night('2027-02-27').airbnbAmount,14500);
-assert.equal(night('2027-03-02').airbnbAmount,14500);
-assert.equal(night('2027-03-03').airbnbAmount,12900);
-assert.equal(night('2027-03-09').airbnbAmount,12900);
+assert.equal(night('2027-02-24').airbnbAmount,11610);
+assert.equal(night('2027-02-27').airbnbAmount,13050);
+assert.equal(night('2027-03-02').airbnbAmount,13050);
+assert.equal(night('2027-03-03').airbnbAmount,11610);
+assert.equal(night('2027-03-09').airbnbAmount,11610);
 assert.equal(night('2027-03-10').airbnbAmount,3200);
 assert.equal(night('2028-01-02').airbnbAmount,3200);
 assert.equal(night('2028-02-29').airbnbAmount,3200);
@@ -47,7 +62,7 @@ assert.equal(short.lengthDiscount,0);
 const weekly=stay('2026-09-28','2026-10-05',2);
 assert.equal(weekly.total,22983);
 assert.equal(weekly.lengthDiscount,0);
-assert.equal(stay('2027-02-27','2027-03-03',6).total,64530);
+assert.equal(stay('2027-02-27','2027-03-03',6).total,53032);
 assert.equal(stay('2027-04-01','2027-04-28',1).lengthDiscount,0);
 const monthly=stay('2027-04-01','2027-04-29',1);
 assert.equal(monthly.lengthDiscount,.3);
@@ -133,7 +148,7 @@ assert.equal(stay('2026-12-26','2026-12-28',1).accommodation,7200);
 console.log('PASS: Christmas peak nights, guest surcharge and mixed prices.');
 
 assert.equal(stay('2027-02-19','2027-02-21',1).accommodation,11880);
-assert.equal(stay('2027-03-09','2027-03-11',1).accommodation,15780);
+assert.equal(stay('2027-03-09','2027-03-11',1).accommodation,13329);
 assert.equal(weekly.directDiscount,7*320);
 assert.equal(monthly.directDiscount,28*960);
 
@@ -148,7 +163,7 @@ console.log('PASS: ISO weeks and six calendar rows across year boundaries.');
 assert.equal(stay('2027-04-01','2027-04-28',1).accommodation,27*2880);
 assert.equal(stay('2027-04-01','2027-04-29',3).accommodation,28*(2240+2*239));
 assert.equal(stay('2026-12-01','2026-12-29',1).directDiscount,22*960);
-assert.equal(stay('2027-02-15','2027-03-15',1).directDiscount,10*960);
+assert.equal(stay('2027-02-15','2027-03-15',1).directDiscount,10*960 + Math.round((3*11610+4*13050+7*11610)*0.7*0.1));
 assert.equal(run("getNightPrice(parseDateKey('2027-04-01'),1,28).amount"),2240);
-assert.equal(run("getNightPrice(parseDateKey('2027-02-27'),1,28).amount"),14500);
+assert.equal(run("getNightPrice(parseDateKey('2027-02-27'),1,28).amount"),8221.5);
 console.log('PASS: 27/28-night threshold, monthly guest fees, no stacking, Christmas/VM exclusions and calendar nightly rate.');

@@ -58,45 +58,6 @@ function setup(){
  p=setup();p.failPost(async()=>{throw Error('network')});await p.submit();assert.equal(p.node('[data-email-fallback]').hidden,false);
  p=setup();p.context.window.lakeBookingForm.accessKey='';await p.submit();assert.equal(p.posts.length,0);assert(p.context.window.location.href.startsWith('mailto:'));assert(p.events.includes('lakehouse-booking-submit'));assert(!p.events.includes('lakehouse-booking-received'));
  p=setup();p.node('[name=botcheck]').checked=true;await p.submit();assert.equal(p.posts.length,0);
- p=setup();
- p.node('[data-check-in]').value='2027-02-21';
- p.node('[data-check-out]').value='2027-02-28';
- p.node('[data-promo-code]').value=' skidvm ';
- p.run('applyPromoCode()');
- const vmStay = p.run('getStayEstimate("2027-02-21","2027-02-28",6)');
- assert.equal(vmStay.promoCode,'SKIDVM');
- assert.equal(vmStay.total, Math.round(vmStay.totalBeforePromo * 90) / 100);
- assert.equal(p.run('getStayEstimate("2027-03-02","2027-03-09",6).promoCode'),'SKIDVM');
- for (const [start,end] of [['2027-02-20','2027-02-27'],['2027-03-03','2027-03-10'],['2027-02-21','2027-02-27']]) {
-   assert.equal(p.run('getStayEstimate(' + JSON.stringify(start) + ',' + JSON.stringify(end) + ',6).promoCode'),'');
- }
- assert.match(p.node('[data-promo-status]').textContent,/SKIDVM/);
- p.context.FormData=class extends p.context.FormData {
-   get(key) {
-     if (key === 'check_in') return '2027-02-21';
-     if (key === 'check_out') return '2027-02-28';
-     return super.get(key);
-   }
- };
- await p.submit();
- assert.match(p.posts[0].payload.message,/Discount code: SKIDVM/);
- assert.match(p.posts[0].payload.message,/Estimated total after discount/);
- const fallbackBody = decodeURIComponent(p.node('[data-email-fallback]').href.split('&body=')[1]);
- assert.equal(fallbackBody,p.posts[0].payload.message);
- assert.match(fallbackBody,/World Championships discount:/);
- p.node('[data-promo-code]').value='FELKOD';p.run('applyPromoCode()');
- assert.match(p.node('[data-promo-status]').textContent,/not recognised/);
- assert.equal(p.run('getStayEstimate("2027-02-21","2027-02-28",6).promoDiscount'),0);
- p.node('[data-promo-code]').value='SKIDVM';p.run('applyPromoCode()');
- const four=p.run('getStayEstimate("2027-02-21","2027-02-28",4)');
- assert.notEqual(four.total,vmStay.total);
- assert.equal(four.promoDiscount,Math.round(four.totalBeforePromo*10)/100);
- p.run('pricing.cleaning += 88000-getStayEstimate("2027-02-21","2027-02-28",6).totalBeforePromo');
- assert.equal(p.run('getStayEstimate("2027-02-21","2027-02-28",6).promoDiscount'),8800);
- assert.equal(p.run('getStayEstimate("2027-02-21","2027-02-28",6).total'),79200);
- p.run('pricing.directDiscountExclusions=[]');
- assert.equal(p.run('getStayEstimate("2027-02-21","2027-02-28",6).promoDiscount'),0);
- console.log('PASS: SKIDVM date limits, 10% total discount and booking request payload.');
  // Dutch path: same price and payload, translated success/failure and fallback email.
  const nl=JSON.parse(fs.readFileSync(path.join(root,'content/nl.json'),'utf8'));
  const dutch=p=>{p.context.window.siteI18n={getCurrentLanguage:()=> 'nl',t:(s,args={})=>Object.entries(args).reduce((v,[k,x])=>v.replaceAll('{'+k+'}',x),nl[s]||s)};return p};
@@ -106,17 +67,6 @@ function setup(){
  p=dutch(setup());p.failPost(async()=>({ok:false,json:async()=>({success:false})}));await p.submit();assert.match(p.node('[data-request-help]').textContent,/niet bevestigen/);assert.equal(p.node('[data-email-fallback]').hidden,false);
  p=dutch(setup());p.context.window.lakeBookingForm.accessKey='';await p.submit();assert.match(decodeURIComponent(p.context.window.location.href),/Boekingsaanvraag.*Aankomst:/s);
  console.log('PASS: Dutch totals, guest/night labels, request payload, success, failure and email fallback.');
- for (const [lang,invalid,saved,label] of [['sv','känns inte igen','Du sparar','Rabattkod'],['en','not recognised','You save','Discount code'],['de','nicht erkannt','Sie sparen','Rabattcode'],['nl','niet herkend','U bespaart','Kortingscode']]) {
-   p=setup();p.context.window.siteI18n={getCurrentLanguage:()=>lang};
-   p.node('[data-check-in]').value='2027-02-21';p.node('[data-check-out]').value='2027-02-28';
-   p.node('[data-promo-code]').value='SKIDVM';p.run('applyPromoCode()');
-   assert(p.node('[data-promo-status]').textContent.includes(saved),lang);
-   assert(p.run('promotionRequestText(getStayEstimate("2027-02-21","2027-02-28",6))').includes(label),lang);
-   assert.equal(p.run('getStayEstimate("2027-02-21","2027-02-28",6).total'),81283.5);
-   p.node('[data-promo-code]').value='INVALID';p.run('applyPromoCode()');
-   assert(p.node('[data-promo-status]').textContent.includes(invalid),lang);
- }
- console.log('PASS: identical SKIDVM totals and localized status/request details in SV/EN/DE/NL.');
  // A new owner hold must be checked even after the visitor selected dates.
  p=setup();let ownerActive=true;
  const normal=p.context.fetch;
