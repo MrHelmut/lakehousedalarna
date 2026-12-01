@@ -8,13 +8,36 @@ export function validateBooking(b,others=[],id=''){
  return b;
 }
 export function publicRange(b){return {start:b.arrival,end:b.departure,active:activeStates.includes(b.status)};}
-export function mountOwnerBookings(parent,{db,auth,doc,collection,getDocs,runTransaction,onSnapshot,serverTimestamp,onSaved=()=>{}}){
+export function mountOwnerBookings(parent,{db,auth,doc,collection,getDocs,runTransaction,onSnapshot,serverTimestamp,addDoc,onSaved=()=>{}}){
  const box=document.createElement('section');box.className='owner-bookings';box.dataset.ownerOnly='true';
- box.innerHTML='<h2>Egna bokningar och blockeringar</h2><p>Reservation spärrar datum utan städning. Bekräftad bokning skapar städtillfälle vid utcheckning. Blockering spärrar bara kalendern.</p><p><strong>Airbnb:</strong> spärra även datumen där när du sparar här. Den här funktionen ändrar hemsidans kalender och städplanering, inte Airbnbs kalender.</p><details><summary>Lägg till bokning eller blockering</summary><form><label>Typ<select name="status"><option value="reserved">Reservation – inväntar bekräftelse</option><option value="confirmed">Bekräftad bokning</option><option value="blocked">Blockering – ingen städning</option></select></label><label>Från / incheckning<input name="arrival" type="date" required></label><label>Till / utcheckning (ledig igen)<input name="departure" type="date" required></label><label>Gästens namn<input name="guestName" maxlength="60"></label><label>Antal personer<input name="guests" type="number" min="1" max="6" value="2"></label><label>Språk på välkomstlappen<select name="noteLanguage"><option value="sv">Svenska</option><option value="en">Engelska</option><option value="de">Tyska</option></select></label><button>Spara</button></form></details><p role="status"></p><div class="owner-booking-list"></div>';
+ box.innerHTML='<h2>Egna bokningar och blockeringar</h2><p>Reservation spärrar datum utan städning. Bekräftad bokning skapar städtillfälle vid utcheckning. Blockering spärrar bara kalendern.</p><p><strong>Airbnb:</strong> spärra även datumen där när du sparar här. Den här funktionen ändrar hemsidans kalender och städplanering, inte Airbnbs kalender.</p><details><summary>Lägg till bokning, blockering eller städning</summary><form><label>Typ<select name="status"><option value="reserved">Reservation – inväntar bekräftelse</option><option value="confirmed">Bekräftad bokning</option><option value="blocked">Blockering – ingen städning</option><option value="borlange">Städning i Borlänge – endast dokumentation</option></select></label><label>Från / incheckning<input name="arrival" type="date" required></label><label>Till / utcheckning (ledig igen)<input name="departure" type="date" required></label><label>Gästens namn<input name="guestName" maxlength="60"></label><label>Antal personer<input name="guests" type="number" min="1" max="6" value="2"></label><label>Språk på välkomstlappen<select name="noteLanguage"><option value="sv">Svenska</option><option value="en">Engelska</option><option value="de">Tyska</option></select></label><label hidden>Städdatum<input name="day" type="date" required disabled></label><label hidden>Anteckning (valfri)<textarea name="note" maxlength="2000" disabled></textarea></label><button>Spara</button></form></details><p role="status"></p><div class="owner-booking-list"></div>';
  parent.prepend(box);const form=box.querySelector('form'),feedback=box.querySelector('[role=status]'),list=box.querySelector('.owner-booking-list');let saving=false,loaded=false,entries=[];
  const names={reserved:'Reserverad',confirmed:'Bekräftad',blocked:'Blockerad',cancelled:'Avbokad / hävd'};
- function busy(value){saving=value;box.querySelectorAll('button,input,select').forEach(b=>b.disabled=value);if(!value)form.elements.status.onchange();}
- form.elements.status.onchange=()=>{const blocked=form.elements.status.value==='blocked';for(const key of ['guestName','guests','noteLanguage']){form.elements[key].closest('label').hidden=blocked;form.elements[key].disabled=blocked;}};
+ function busy(value){saving=value;box.querySelectorAll('button,input,select,textarea').forEach(b=>b.disabled=value);if(!value)form.elements.status.onchange();}
+ form.elements.status.onchange=()=>{
+  const type=form.elements.status.value;
+  const cleaning=type==='borlange';
+  for(const key of ['arrival','departure','guestName','guests','noteLanguage','day','note']){
+   const field=form.elements[key];
+   const cleaningField=key==='day'||key==='note';
+   const guestField=['guestName','guests','noteLanguage'].includes(key);
+   const hidden=cleaningField!==cleaning||(type==='blocked'&&guestField);
+   field.closest('label').hidden=hidden;
+   field.disabled=hidden;
+  }
+ };
+ async function saveCleaning({day,note}){
+  if(saving||!validDate(day))return;
+  busy(true);
+  try{
+   await addDoc(collection(db,'borlangeCleanings'),{day,note:note.trim(),doneAt:null,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
+   form.reset();
+   form.closest('details').open=false;
+   feedback.textContent='Städtillfället i Borlänge sparades.';
+   onSaved(form);
+  }catch{feedback.textContent='Kunde inte spara städtillfället. Försök igen.';}
+  finally{busy(false);}
+ }
  async function save(id,input,expected){
   if(saving||!loaded)return;busy(true);feedback.textContent='Sparar…';
   try{
@@ -42,7 +65,7 @@ export function mountOwnerBookings(parent,{db,auth,doc,collection,getDocs,runTra
    onSaved(expected?null:form);
   }catch(e){feedback.textContent=e.message||'Kunde inte spara. Dina uppgifter finns kvar. Försök igen.';}finally{busy(false);}
  }
- form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;const b=Object.fromEntries(new FormData(form));b.guestName=(b.guestName||'').trim();b.source='direct-portal';b.address='Harnäsudden 26';if(b.status==='blocked'){b.guestName='';b.guests='';b.noteLanguage='sv';}save('owner-'+crypto.randomUUID(),b);};
+ form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;const b=Object.fromEntries(new FormData(form));if(b.status==='borlange'){saveCleaning(b);return;}b.guestName=(b.guestName||'').trim();b.source='direct-portal';b.address='Harnäsudden 26';if(b.status==='blocked'){b.guestName='';b.guests='';b.noteLanguage='sv';}save('owner-'+crypto.randomUUID(),b);};
  const stop=onSnapshot(collection(db,'bookings'),snap=>{loaded=true;entries=snap.docs.map(d=>({id:d.id,...d.data()})).filter(b=>b.source==='direct-portal').sort((a,b)=>a.arrival.localeCompare(b.arrival));list.replaceChildren();
   if(!entries.length){list.textContent='Inga egna poster har lagts till här ännu. Tidigare bokningar och anteckningar finns kvar i städplaneringen.';return;}
   for(const b of entries){const card=document.createElement('article'),text=document.createElement('p');text.textContent=names[b.status]+' · '+b.arrival+'–'+b.departure+(b.guestName?' · '+b.guestName:'');card.append(text);
