@@ -110,6 +110,20 @@ service cloud.firestore {
     && request.resource.data.updatedBy == request.auth.uid
     && request.resource.data.updatedAt == request.time;
   }
+  match /borlangeCleanings/{id} {
+   allow read: if member();
+   allow create: if owner()
+    && request.resource.data.keys().hasOnly(['day','note','doneAt','createdAt','createdBy'])
+    && request.resource.data.day is string
+    && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.note is string && request.resource.data.note.size() <= 2000
+    && request.resource.data.doneAt == null
+    && request.resource.data.createdAt == request.time
+    && request.resource.data.createdBy == request.auth.uid;
+   allow update: if member() && resource.data.doneAt == null
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['doneAt'])
+    && request.resource.data.doneAt == request.time;
+  }
   match /cleanings/{id} {
    allow read: if member();
    allow create, update: if member()
