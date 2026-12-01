@@ -369,7 +369,16 @@ function updateSummary() {
         })
         : tr("Choose dates and guests above to include them in your request.");
 
-    if (!availabilityLoaded || availabilityLoadFailed) {
+    if (!availabilityLoaded) {
+        const loading = tr("Loading availability...");
+        summaryStatus.textContent = loading;
+        priceEstimate.textContent = loading;
+        priceDetails.textContent = "";
+        seasonNote.textContent = "";
+        return;
+    }
+
+    if (availabilityLoadFailed) {
         summaryStatus.textContent = tr("Calendar unavailable");
         priceEstimate.textContent = tr("Calendar unavailable");
         priceDetails.textContent = tr("Dates cannot be selected until availability has loaded. Please try again later.");
@@ -459,6 +468,7 @@ function renderCalendar() {
 
     monthLabel.textContent = `${localizedMonths[month]} ${year}`;
     calendarGrid.innerHTML = "";
+    calendarGrid.setAttribute("aria-busy", String(!availabilityLoaded));
 
     const weekLabel = {sv: "Vecka", en: "Week", de: "Kalenderwoche"}[language] || "Week";
     const weekHeader = document.createElement("div");
@@ -485,28 +495,34 @@ function renderCalendar() {
         }
         const key = toDateKey(day);
         const button = document.createElement("button");
-        const unavailable = isUnavailable(day);
         const outsideMonth = day.getMonth() !== month;
         const past = day < today;
-        const crossesBlockedDate = checkInInput.value && !checkOutInput.value && key > checkInInput.value
-            && hasUnavailableBetween(checkInInput.value, key);
 
         button.type = "button";
         button.className = "calendar-day";
+        button.dataset.date = key;
+        if (outsideMonth) button.classList.add("outside-month");
+        if (past) button.classList.add("past");
+
+        if (!availabilityLoaded) {
+            button.disabled = true;
+            button.innerHTML = `<span class="calendar-date">${day.getDate()}</span><span class="calendar-rate" aria-hidden="true">&nbsp;</span>`;
+            button.setAttribute("aria-label", `${key}: ${tr("Loading availability...")}`);
+            calendarGrid.appendChild(button);
+            continue;
+        }
+
+        const unavailable = isUnavailable(day);
+        const crossesBlockedDate = checkInInput.value && !checkOutInput.value && key > checkInInput.value
+            && hasUnavailableBetween(checkInInput.value, key);
+
         const nightPrice = getNightPrice(day, getSelectedGuests(), nightsBetween(checkInInput.value, checkOutInput.value) || 0);
         const guide = unavailable && !past ? "×" : nightPrice && !past ? formatShortSek(nightPrice.amount) : "—";
         button.innerHTML = `<span class="calendar-date">${day.getDate()}</span><span class="calendar-rate">${guide}</span>`;
         button.setAttribute("aria-label", `${key}: ${unavailable ? tr("Unavailable") : nightPrice ? formatSek(nightPrice.amount) : tr("Price on request")}`);
-        button.dataset.date = key;
 
-        if (outsideMonth) {
-            button.classList.add("outside-month");
-        }
         if (unavailable) {
             button.classList.add("unavailable");
-        }
-        if (past) {
-            button.classList.add("past");
         }
         if (!unavailable && (checkInInput.value === key || checkOutInput.value === key)) {
             button.classList.add("selected");
@@ -842,5 +858,7 @@ window.addEventListener("site-language-change", () => {
 
 updateHelpTextDefault();
 updateCalendarStatus();
+renderCalendar();
+updateSummary();
 loadAvailability();
 
