@@ -11,3 +11,9 @@
 .site-navbar.navbar{pointer-events:auto}
 
 @media(max-width:420px){.site-navbar.navbar{gap:12px 5px}.site-navbar .site-brand{font-size:15px}.site-navbar .site-languages{gap:3px}.site-navbar .site-languages a{width:29px;height:32px}}
+
+/* Original mountain-and-wave logo beside the established site name. */
+.site-navbar .site-brand{position:relative;padding-left:44px}
+.site-navbar .site-brand::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:34px;height:34px;background:url("/favicon.svg") center/contain no-repeat}
+@media(max-width:700px){.site-navbar .site-brand{padding-left:34px}.site-navbar .site-brand::before{width:28px;height:28px}}
+@media(max-width:370px){.site-navbar .site-brand{font-size:13px;padding-left:30px}.site-navbar .site-brand::before{width:24px;height:24px}}

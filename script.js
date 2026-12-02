@@ -115,6 +115,8 @@ images.forEach(image=>{
 
 });
 
+window.brandPhotoPreviews(images);
+
 lightbox.addEventListener("click",()=>{
 
     lightbox.classList.remove("active");

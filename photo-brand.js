@@ -25,3 +25,27 @@ window.createBrandedPhoto = function(img) {
   img.src=branded?original:source;
  }};
 };
+
+window.brandPhotoPreviews=function(photos){
+ photos.forEach(photo=>{
+  const full=new URL(photo.dataset.full||photo.src,location.href);
+  if(full.origin!==location.origin||!photoOriginals[decodeURIComponent(full.pathname)])return;
+  if(!photo.dataset.full)photo.dataset.full=full.href;
+  const parent=photo.parentElement;parent.classList.add('photo-preview-host');
+  const mark=document.createElement('span');mark.className='photo-brand photo-brand--thumb';mark.setAttribute('aria-hidden','true');
+  const logo=document.createElement('img');logo.src='/images/photo-watermark-logo.png';logo.alt='';
+  const name=document.createElement('span');name.textContent='Lake House Dalarna';mark.append(logo,name);parent.append(mark);
+  const clean=src=>{const url=new URL(src,location.href);return photoOriginals[decodeURIComponent(url.pathname)]||src;};
+  if(photo.srcset)photo.srcset=photo.srcset.replace(/(\S+)(\s+\d+w)/g,(_,src,size)=>clean(src)+size);
+  photo.src=clean(photo.src);
+  const place=()=>{
+   const w=photo.offsetWidth,h=photo.offsetHeight;
+   const mw=Math.min(w*.5,Math.max(90,Math.min(130,w*.22)));
+   mark.style.width=mw+'px';mark.style.fontSize=mw*.115+'px';
+   mark.style.left=(photo.offsetLeft+w-mw-Math.max(8,w*.018))+'px';
+   mark.style.top=(photo.offsetTop+h-Math.max(8,w*.018))+'px';
+  };
+  new ResizeObserver(place).observe(parent);new ResizeObserver(place).observe(photo);
+  photo.addEventListener('load',place);place();
+ });
+};

@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('.space-images img').forEach(photo=>{
   const button=document.createElement('button');button.type='button';button.className='house-photo-open';
   photo.replaceWith(button);button.append(photo);
+  window.brandPhotoPreviews([photo]);
   button.addEventListener('click',()=>{opener=button;close.setAttribute('aria-label',labels[document.documentElement.lang]||labels.en);brandedPhoto.set(photo.dataset.full||photo.src);img.alt=photo.alt;dialog.showModal();});
  });
 });
