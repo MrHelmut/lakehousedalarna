@@ -40,7 +40,7 @@ window.brandPhotoPreviews=function(photos){
   photo.src=clean(photo.src);
   const place=()=>{
    const w=photo.offsetWidth,h=photo.offsetHeight;
-   const mw=Math.min(w*.5,Math.max(90,Math.min(130,w*.22)));
+   const mw=Math.min(w*.3,Math.max(48,Math.min(80,w*.14)));
    mark.style.width=mw+'px';mark.style.fontSize=mw*.115+'px';
    mark.style.left=(photo.offsetLeft+w-mw-Math.max(8,w*.018))+'px';
    mark.style.top=(photo.offsetTop+h-Math.max(8,w*.018))+'px';
