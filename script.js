@@ -87,6 +87,7 @@ document.body.appendChild(lightbox);
 const lightboxImage=document.createElement("img");
 
 lightboxImage.alt="";
+const brandedPhoto=window.createBrandedPhoto(lightboxImage);
 
 images.forEach(image=>{
 
@@ -98,16 +99,16 @@ images.forEach(image=>{
 
             if (image.dataset.fullFallback && lightboxImage.src !== image.dataset.fullFallback) {
 
-                lightboxImage.src = image.dataset.fullFallback;
+                brandedPhoto.set(image.dataset.fullFallback);
 
             }
 
         };
 
-        lightboxImage.src=image.dataset.full || image.src;
+        brandedPhoto.set(image.dataset.full || image.src);
 
-        if (!lightboxImage.parentElement) {
-            lightbox.appendChild(lightboxImage);
+        if (!brandedPhoto.frame.parentElement) {
+            lightbox.appendChild(brandedPhoto.frame);
         }
 
     });
