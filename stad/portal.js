@@ -1,4 +1,4 @@
-import {proposalCard} from './proposals.mjs?v=20261019-card-completion';
+import {proposalCard} from './proposals.mjs?v=20261203-hide-stale-rejected';
 import {mountServiceStatus} from './service-status.mjs?v=20261125';
 import {mountOwnerBookings} from './owner-bookings.mjs?v=20261201-borlange';
 import {proposalMatches,jobSection,cleaningStatus} from './proposal-model.mjs?v=20261019-card-completion';
