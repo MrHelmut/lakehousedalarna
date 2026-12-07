@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-06T20:38:02+00:00",
+  "updated_at": "2026-12-07T08:25:13+00:00",
   "source": "airbnb_ical",
-  "coverage_start": "2026-12-06",
+  "coverage_start": "2026-12-07",
   "coverage_end": "2027-12-20",
-  "synced_coverage_end": "2027-12-06",
+  "synced_coverage_end": "2027-12-07",
   "manual_request_ranges": [
     {
       "start": "2027-09-13",
@@ -13,7 +13,6 @@
     }
   ],
   "booked_dates": [
-    "2026-12-06",
     "2026-12-07",
     "2026-12-08",
     "2026-12-09",
@@ -163,7 +162,7 @@
   ],
   "blocked_ranges": [
     {
-      "start": "2026-12-06",
+      "start": "2026-12-07",
       "end": "2027-01-04",
       "summary": "Unavailable"
     },
