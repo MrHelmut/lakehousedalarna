@@ -170,11 +170,48 @@ function syncPartyComposition() {
     return valid;
 }
 
-let datesSelected = false;
+// Only calendar facts enter analytics; never contact details or form messages.
+let lastTrackedMonth = "", lastTrackedArrival = "", lastTrackedRange = "";
+let calendarInView = typeof IntersectionObserver === "undefined";
+function calendarFacts(month = visibleMonth) {
+    const today = toDateKey(new Date());
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    let available = 0, unavailable = 0, unknown = 0, arrivals = 0;
+    for (let day = first; day.getMonth() === first.getMonth(); day = addDays(day, 1)) {
+        const key = toDateKey(day);
+        if (key < today) continue;
+        if (!availabilityLoaded || availabilityLoadFailed || !coverageStart || !coverageEnd || key < coverageStart || key >= coverageEnd) unknown++;
+        else if (bookedDates.has(key)) unavailable++;
+        else {
+            available++;
+            const end = toDateKey(addDays(day, minimumStay(key)));
+            if (!hasUnavailableBetween(key, end)) arrivals++;
+        }
+    }
+    const status = unknown ? "unknown" : !available && !unavailable ? "past" : !available ? "no_available_nights" : !arrivals ? "no_available_stays" : unavailable ? "partly_available" : "available";
+    return {calendar_month: toDateKey(first).slice(0, 7), calendar_status: status,
+        available_nights: available, unavailable_nights: unavailable, unknown_nights: unknown,
+        bookable_arrivals: arrivals};
+}
+function emitCalendarAnalytics(type, params) {
+    const detail = {params, sent: false};
+    window.dispatchEvent(new CustomEvent(type, {detail}));
+    return detail.sent;
+}
+function trackCalendarMonth() {
+    if (!calendarInView || !availabilityLoaded) return;
+    const facts = calendarFacts(), key = JSON.stringify(facts);
+    if (key !== lastTrackedMonth && emitCalendarAnalytics("lakehouse-calendar-month-viewed", facts)) lastTrackedMonth = key;
+}
 function trackDateSelection() {
-    if (datesSelected || !checkInInput.value || !checkOutInput.value || hasUnavailableBetween(checkInInput.value, checkOutInput.value)) return;
-    datesSelected = true;
-    window.dispatchEvent(new Event("lakehouse-booking-dates-selected"));
+    const arrival = checkInInput.value, departure = checkOutInput.value;
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(arrival) || arrival < toDateKey(new Date()) || isUnavailable(parseDateKey(arrival))) return;
+    const facts = calendarFacts(parseDateKey(arrival));
+    if (arrival !== lastTrackedArrival && emitCalendarAnalytics("lakehouse-calendar-date-selected", {...facts, arrival_date: arrival})) lastTrackedArrival = arrival;
+    const nights = nightsBetween(arrival, departure), key = arrival + "/" + departure;
+    if (!nights || hasUnavailableBetween(arrival, departure) || key === lastTrackedRange) return;
+    if (emitCalendarAnalytics("lakehouse-booking-dates-selected", {...facts, arrival_date: arrival, departure_date: departure, stay_nights: nights,
+        selection_status: nights < minimumStay(arrival) ? "below_minimum_stay" : "available"})) lastTrackedRange = key;
 }
 let requestStarted = false;
 function startBookingRequest() {
@@ -453,6 +490,7 @@ function isoWeekNumber(date) {
 }
 
 function renderCalendar() {
+    trackCalendarMonth();
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -831,10 +869,12 @@ sendRequestLink.addEventListener("click", (event) => {
 });
 checkInInput.addEventListener("change", () => {
     checkOutInput.value = "";
+    trackDateSelection();
     updateSummary();
     renderCalendar();
 });
 checkOutInput.addEventListener("change", () => {
+    trackDateSelection();
     updateSummary();
     renderCalendar();
 });
@@ -855,6 +895,14 @@ window.addEventListener("site-language-change", () => {
     renderCalendar();
     updateSummary();
 });
+
+if (typeof IntersectionObserver !== "undefined") {
+    new IntersectionObserver(entries => {
+        calendarInView = entries.some(entry => entry.isIntersecting);
+        if (calendarInView) trackCalendarMonth();
+    }).observe(calendarGrid);
+}
+window.addEventListener("lakehouse-analytics-ready", trackCalendarMonth);
 
 updateHelpTextDefault();
 updateCalendarStatus();

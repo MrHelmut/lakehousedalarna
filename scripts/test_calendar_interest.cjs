@@ -1,0 +1,43 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const root=path.resolve(__dirname,'..');
+function setup(){
+ const nodes=new Map(),events=[],posts=[];
+ const el=()=>({value:'',textContent:'',dataset:{},hidden:true,checked:false,disabled:false,handlers:{},children:[],setAttribute(){},setCustomValidity(x){this.validationMessage=x},reportValidity(){return true},querySelector(s){return node(s)},addEventListener(n,f){this.handlers[n]=f},appendChild(x){this.children.push(x)},classList:{contains(){return false},add(){},remove(){}}});
+ const node=s=>{if(!nodes.has(s))nodes.set(s,el());return nodes.get(s)};
+ const values={first_name:'Test',last_name:'Guest',guest_email:'guest@example.com',guest_phone:'+46123456',country:'Sweden',adults:'2',children:'1',guests:'3',check_in:'2027-04-01',check_out:'2027-04-04',message:'Test family request'};
+ const context=vm.createContext({window:{location:{href:''},addEventListener(){},dispatchEvent(e){events.push(e.type);if(e.detail)e.detail.sent=true},lakeBookingForm:{accessKey:'test-public-key'}},document:{querySelector:node,querySelectorAll(){return[]},createElement:el},Intl,Date,Set,URLSearchParams,console,Event,CustomEvent,AbortController,setTimeout,clearTimeout,FormData:class{get(k){return values[k]}},fetch:async(url,options)=>{posts.push({url,payload:JSON.parse(options.body)});return {ok:true,json:async()=>({success:true})}}});
+ vm.runInContext(fs.readFileSync(path.join(root,'pricing-data.js'),'utf8'),context);
+ const source=fs.readFileSync(path.join(root,'booking.js'),'utf8');vm.runInContext(source.slice(0,source.lastIndexOf('\nupdateHelpTextDefault();')),context);
+ const run=s=>vm.runInContext(s,context);
+ run('availabilityLoaded=true;coverageStart="2026-09-01";coverageEnd="2028-09-01";');
+ node('[data-check-in]').value=values.check_in;node('[data-check-out]').value=values.check_out;node('[data-adults]').value='2';node('[data-children]').value='1';run('syncPartyComposition()');
+ const submit=()=>node('[data-booking-request-form]').handlers.submit({preventDefault(){}});
+ const transport=context.fetch;
+ context.fetch=async(url,options)=>{if(options?.method==='POST')return transport(url,options);return {ok:true,json:async()=>String(url).startsWith('/availability.json')?{coverage_start:'2026-09-01',coverage_end:'2028-09-01',updated_at:new Date().toISOString(),booked_dates:[],blocked_ranges:[]}: {documents:[]}};};
+ const failPost=f=>{const normal=context.fetch;context.fetch=(url,options)=>options?.method==='POST'?f(url,options):normal(url,options);};
+ return {node,context,run,events,posts,submit,failPost};
+}
+
+let p=setup();
+const facts=()=>JSON.parse(p.run('JSON.stringify(calendarFacts())'));
+p.run('visibleMonth=new Date(2027,6,1)');
+assert.equal(facts().available_nights,31);assert.equal(facts().calendar_status,'available');
+p.run('bookedDates=new Set(Array.from({length:31},(_,i)=>"2027-07-"+String(i+1).padStart(2,"0")))');
+assert.equal(facts().calendar_status,'no_available_nights');assert.equal(facts().unavailable_nights,31);
+p.run('bookedDates.delete("2027-07-15")');assert.equal(facts().calendar_status,'no_available_stays');
+p.run('bookedDates.delete("2027-07-16");bookedDates.delete("2027-07-17")');assert.equal(facts().calendar_status,'partly_available');assert.equal(facts().bookable_arrivals,1);
+p.run('coverageEnd="2027-07-20"');assert.equal(facts().calendar_status,'unknown');assert.equal(facts().unknown_nights,12);
+p.run('availabilityLoadFailed=true');assert.equal(facts().unknown_nights,31);assert.equal(facts().unavailable_nights,0);
+p.run('visibleMonth=new Date(2025,0,1)');assert.equal(facts().calendar_status,'past');
+p=setup();p.events.length=0;
+p.run('calendarInView=false;trackCalendarMonth()');assert.equal(p.events.length,0);
+p.run('calendarInView=true;availabilityLoaded=false;trackCalendarMonth()');assert.equal(p.events.length,0);
+p.run('availabilityLoaded=true;visibleMonth=new Date(2027,6,1);trackCalendarMonth();trackCalendarMonth();renderCalendar()');assert.equal(p.events.filter(x=>x==='lakehouse-calendar-month-viewed').length,1);
+p.run('moveMonth(1)');assert.equal(p.events.filter(x=>x==='lakehouse-calendar-month-viewed').length,2);
+p.run('moveMonth(-1)');assert.equal(p.events.filter(x=>x==='lakehouse-calendar-month-viewed').length,3);
+p=setup();p.events.length=0;
+p.node('[data-check-in]').value='2027-04-10';p.node('[data-check-out]').value='';p.run('trackDateSelection();trackDateSelection()');assert.equal(p.events.filter(x=>x==='lakehouse-calendar-date-selected').length,1);assert(!p.events.includes('lakehouse-booking-dates-selected'));
+p.node('[data-check-out]').value='2027-04-12';p.run('trackDateSelection();trackDateSelection()');assert.equal(p.events.filter(x=>x==='lakehouse-booking-dates-selected').length,1);
+p.node('[data-check-out]').value='2027-04-13';p.run('trackDateSelection()');assert.equal(p.events.filter(x=>x==='lakehouse-booking-dates-selected').length,2);
+p.run('bookedDates.add("2027-04-11")');p.node('[data-check-out]').value='2027-04-14';p.run('trackDateSelection()');assert.equal(p.events.filter(x=>x==='lakehouse-booking-dates-selected').length,2);
+console.log('PASS: full, partial, isolated free nights, unknown coverage, load failure, past months, offscreen/loading suppression, render deduplication, navigation, arrival-only and changed date ranges.');

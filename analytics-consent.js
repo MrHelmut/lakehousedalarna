@@ -79,6 +79,7 @@
     else {window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();}
     if(banner) banner.hidden=true;
     if(returnFocus) {returnFocus.focus();returnFocus=null;}
+    if(next==='accepted') window.dispatchEvent(new Event('lakehouse-analytics-ready'));
   }
   function show(focus=false) {
     render();banner.hidden=false;
@@ -96,6 +97,22 @@
     if(read()!==choice)apply(read(),false);
     if(choice!=='accepted'||isExcluded())return;
     window.gtag('event',event,{send_to:ID,site_language:lang(),...params});
+    return true;
+  }
+  function trackCalendar(event, name) {
+    const source=event.detail?.params || {}, params={placement:'booking_calendar'};
+    // Explicit allowlist prevents accidental form content reaching Google.
+    for(const key of ['calendar_month','arrival_date','departure_date']) {
+      const pattern=key==='calendar_month'?/^20\d{2}-(0[1-9]|1[0-2])$/:/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+      if(pattern.test(source[key] || ''))params[key]=source[key];
+    }
+    for(const key of ['available_nights','unavailable_nights','unknown_nights','bookable_arrivals','stay_nights']) {
+      if(Number.isInteger(source[key])&&source[key]>=0&&source[key]<=730)params[key]=source[key];
+    }
+    if(['available','partly_available','no_available_nights','no_available_stays','unknown','past'].includes(source.calendar_status))params.calendar_status=source.calendar_status;
+    if(['available','below_minimum_stay'].includes(source.selection_status))params.selection_status=source.selection_status;
+    const sent=track(name,params);
+    if(event.detail)event.detail.sent=Boolean(sent);
   }
   function init() {
     banner=document.createElement('section');banner.className='cookie-banner';banner.hidden=true;
@@ -135,12 +152,15 @@
     });
     window.addEventListener('storage',e=>{if(e.key===INTERNAL){excluded=e.newValue==='1';apply(read(),false);}if(e.key===KEY){apply(read(),false);if(!choice)show();}});
     window.addEventListener('site-language-change',render);
-    window.addEventListener('lakehouse-booking-dates-selected',()=>track('select_booking_dates',{placement:'booking_calendar'}));
+    window.addEventListener('lakehouse-calendar-month-viewed',e=>trackCalendar(e,'view_calendar_month'));
+    window.addEventListener('lakehouse-calendar-date-selected',e=>trackCalendar(e,'select_calendar_date'));
+    window.addEventListener('lakehouse-booking-dates-selected',e=>trackCalendar(e,'select_booking_dates'));
     window.addEventListener('lakehouse-booking-start',()=>track('start_booking_request',{placement:'booking_form'}));
     window.addEventListener('lakehouse-booking-received',()=>track('submit_booking_request',{placement:'booking_form',delivery_method:'web3forms',delivery_status:'received'}));
     window.addEventListener('lakehouse-booking-submit',()=>track('booking_request_email_handoff',{placement:'booking_form',delivery_method:'email_app',delivery_status:'handoff'}));
     window.addEventListener('lakehouse-contact-intent',()=>track('contact_click',{destination:'email',placement:'booking_form'}));
     window.addEventListener('pageshow',()=>{if(read()!==choice){apply(read(),false);if(!choice)show();}});
+    if(choice==='accepted')window.dispatchEvent(new Event('lakehouse-analytics-ready'));
   }
   window.lakeConsent={open:()=>show(true)};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

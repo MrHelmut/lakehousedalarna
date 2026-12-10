@@ -7,8 +7,8 @@ function page({saved,lang='sv',path='/sv/',storageFails=false,excluded=false,sea
  class Element{constructor(tag){this.tagName=tag.toUpperCase();this.dataset={};this.hidden=false;this.classList={contains:()=>false};elements.push(this);}setAttribute(){}append(...x){}prepend(){}focus(){}scrollIntoView(){}getBoundingClientRect(){return {bottom:this.hidden?0:100}}querySelector(){return new Element('button')}closest(sel){return sel==='button,a'?this:null}hasAttribute(a){return a==='data-cookie-settings'&&this.settings}addEventListener(){} }
  const doc={readyState:'complete',documentElement:{lang,style:{setProperty(){}}},body:new Element('body'),head:{appendChild:x=>scripts.push(x.src)},activeElement:null,referrer,createElement:t=>new Element(t),querySelector:()=>new Element('footer'),querySelectorAll:()=>[],addEventListener:(n,f)=>listeners[n]=f};
  Object.defineProperty(doc,'cookie',{get:()=> '_ga=existing; _ga_MN82629B7R=test; other=keep',set:v=>writes.push(v)});
- const window={history:{replaceState(){}},addEventListener:(n,f)=>winListeners[n]=f};
- const ctx={window,document:doc,location:{pathname:path,origin:'https://lakehousedalarna.com',hostname:'lakehousedalarna.com',href:'https://lakehousedalarna.com'+path+search,search},localStorage:{getItem:k=>{if(storageFails)throw Error();return store.get(k)},setItem:(k,v)=>{if(storageFails)throw Error();store.set(k,v)}},URL,URLSearchParams,Date,ResizeObserver:class{observe(){}}};
+ const window={dispatchEvent(e){winListeners[e.type]?.(e)},history:{replaceState(){}},addEventListener:(n,f)=>winListeners[n]=f};
+ const ctx={window,document:doc,location:{pathname:path,origin:'https://lakehousedalarna.com',hostname:'lakehousedalarna.com',href:'https://lakehousedalarna.com'+path+search,search},localStorage:{getItem:k=>{if(storageFails)throw Error();return store.get(k)},setItem:(k,v)=>{if(storageFails)throw Error();store.set(k,v)}},URL,URLSearchParams,Date,Event,ResizeObserver:class{observe(){}}};
  vm.runInNewContext(code,ctx);
  const click=(choice,url)=>{const e=new Element(url?'a':'button');if(url)e.href=url;else e.dataset.choice=choice;listeners.click({target:e});};
  return {window,doc,writes,scripts,store,click,winListeners,elements};
@@ -99,3 +99,15 @@ for(const [lang,path] of [['sv','/sv/skidsemester-dalarna/'],['nl','/nl/skivakan
  p=page({lang,path,search,saved:accepted,excluded:true});assert.equal(p.scripts.length,0);
 }
 console.log('PASS: Swedish/Dutch winter links, consent, language, booking clicks, private query stripping and internal exclusion.');
+
+for(const lang of ['sv','en','de','nl']) {
+ p=page({lang});
+ const send=()=>{const e={detail:{params:{calendar_month:'2027-07',calendar_status:'no_available_nights',available_nights:0,unavailable_nights:31,unknown_nights:0,bookable_arrivals:0,arrival_date:'2027-07-12',departure_date:'2027-07-18',stay_nights:6,guest_email:'private@example.com',message:'secret'},sent:false}};p.winListeners['lakehouse-calendar-month-viewed'](e);return e;};
+ let e=send();assert.equal(e.detail.sent,false);
+ p.click('accepted');e=send();assert.equal(e.detail.sent,true);
+ const data=p.window.dataLayer.at(-1);assert.equal(data[1],'view_calendar_month');assert.equal(data[2].site_language,lang);assert.equal(data[2].calendar_month,'2027-07');assert.equal(data[2].unavailable_nights,31);assert(!JSON.stringify(data).includes('secret'));assert(!JSON.stringify(data).includes('private'));
+ for(const [event,name] of [['lakehouse-calendar-date-selected','select_calendar_date'],['lakehouse-booking-dates-selected','select_booking_dates']]) {p.winListeners[event](e);assert.equal(p.window.dataLayer.at(-1)[1],name);}
+ p.click('declined');assert.equal(send().detail.sent,false);
+ p=page({lang,saved:accepted,excluded:true});assert.equal(send().detail.sent,false);
+}
+console.log('PASS: calendar payloads in all four languages, explicit allowlist, consent required/revoked and internal traffic exclusion.');
