@@ -111,3 +111,5 @@ for(const lang of ['sv','en','de','nl']) {
  p=page({lang,saved:accepted,excluded:true});assert.equal(send().detail.sent,false);
 }
 console.log('PASS: calendar payloads in all four languages, explicit allowlist, consent required/revoked and internal traffic exclusion.');
+
+p=page({lang:'sv',saved:accepted});p.doc.documentElement.dataset={staticLanguage:'de'};p.winListeners['lakehouse-calendar-month-viewed']({detail:{params:{calendar_month:'2027-07'}}});assert.equal(p.window.dataLayer.at(-1)[2].site_language,'de');console.log('PASS: static site language survives browser translation.');

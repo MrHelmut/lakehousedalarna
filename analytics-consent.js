@@ -34,7 +34,10 @@
     de: {title:'Ihre Privatsphäre',text:'Mit Ihrer Einwilligung verwenden wir Google-Analytics-Cookies, um zu verstehen, wie Besucher unsere Website nutzen, und sie zu verbessern.',accept:'Akzeptieren',decline:'Ablehnen',settings:'Cookie-Einstellungen',policy:'Datenschutz & Cookies',close:'Schließen',mapTitle:'Entdecken Sie den Rogsjön',map:'Karte anzeigen',mapText:'Beim Öffnen der Karte erhält Google Ihre IP-Adresse und kann Cookies verwenden.',mapOff:'Google-Karte ausblenden'}
   };
   let choice = null, loaded = false, banner, returnFocus;
-  const lang = () => words[document.documentElement.lang.split('-')[0]] ? document.documentElement.lang.split('-')[0] : 'en';
+  const lang = () => {
+    const code=(document.documentElement.dataset?.staticLanguage || document.documentElement.lang).split('-')[0];
+    return words[code] ? code : 'en';
+  };
   const read = () => {try {const v=JSON.parse(localStorage.getItem(KEY)); return v && v.version===1 && ['accepted','declined'].includes(v.choice) && v.time<=Date.now() && Date.now()-v.time<AGE ? v.choice:null;} catch {return null;}};
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
