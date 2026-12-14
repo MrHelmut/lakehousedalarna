@@ -278,6 +278,31 @@ function getNightPrice(date, guests = "", stayNights = 0) {
     return { airbnbAmount, discountRate, discount: base * discountRate, amount: Math.round((airbnbAmount - base * discountRate) * 100) / 100 };
 }
 
+
+const skiCopy = {
+ sv:["Skidweekend i Dalarna","15 % extra rabatt på boendet","Minst två nätter mellan 11 och 24 januari 2027. Skicka förfrågan senast 22 december 2026. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
+ en:["Ski getaway in Dalarna","Extra 15% off accommodation","Stay at least two nights between 11 and 24 January 2027. Request by 22 December 2026. Standard cleaning and linen fees apply.","January discount (15%)"],
+ de:["Skiurlaub in Dalarna","15 % zusätzlich auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 11. bis 24. Januar 2027. Anfrage bis 22. Dezember 2026 senden. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
+ nl:["Skiweekend in Dalarna","15% extra korting op je verblijf","Minimaal twee nachten tussen 11 en 24 januari 2027. Vraag aan vóór 23 december 2026. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
+};
+function skiOpen() {
+    return Date.now() < Date.parse("2026-12-23T00:00:00+01:00");
+}
+function skiNight(key) { return key >= "2027-01-11" && key < "2027-01-24"; }
+function skiRate(cents) { return Math.round(cents * 15 / 100); }
+function showSkiOffer(show) {
+    let banner = document.querySelector(".ski-offer");
+    if (!show) { banner?.remove(); return; }
+    if (!banner) {
+        banner = document.createElement("div");
+        banner.className = "ski-offer";
+        banner.setAttribute("data-no-translate","");
+        document.querySelector("#availability").prepend(banner);
+    }
+    const [title, deal, terms] = skiCopy[currentLanguage()] || skiCopy.en;
+    banner.innerHTML = '<div class="ski-pair"><img alt="" src="/ski-alpine.webp"><img alt="" src="/ski-nordic.webp"></div><div><b>'+title+'</b><strong>'+deal+'</strong>'+terms+'</div>';
+}
+
 function getStayEstimate(checkIn, checkOut, guests) {
     const nights = nightsBetween(checkIn, checkOut);
     if (!nights) return null;
@@ -293,11 +318,13 @@ function getStayEstimate(checkIn, checkOut, guests) {
     // VM comparison includes Airbnb length discounts; cleaning and linen are unchanged.
     const comparisonCents = Math.round(airbnbSubtotal * 100);
     const discountCents = Math.round(discountSubtotal * 100);
-    const accommodation = (comparisonCents - discountCents) / 100;
+    const skiDiscount = skiOpen() && nights >= 2 && skiNight(checkIn) && checkOut <= "2027-01-24"
+        ? skiRate(comparisonCents - discountCents) / 100 : 0;
+    const accommodation = (comparisonCents - discountCents - Math.round(skiDiscount * 100)) / 100;
     const cleaning = pricing.cleaning;
     const linen = (Number(guests) || 0) * pricing.linenPerGuest;
     const total = Math.round((accommodation + cleaning + linen) * 100) / 100;
-    return { total, accommodation, cleaning, linen, comparison: comparisonCents / 100,
+    return { skiDiscount, total, accommodation, cleaning, linen, comparison: comparisonCents / 100,
         directDiscount: discountCents / 100, lengthDiscount, nights,
         average: accommodation / nights, labels: [] };
 }
@@ -390,6 +417,10 @@ function updateSummary() {
         const key = element.dataset.priceValue;
         element.textContent = estimate && guests && !unavailable ? `${key === "directDiscount" ? "−" : ""}${formatSek(estimate[key])}` : "—";
     });
+    const promo = document.querySelector("[data-ski-row]");
+    promo.style.display = estimate?.skiDiscount && guests && !unavailable ? "" : "none";
+    promo.firstElementChild.textContent = (skiCopy[currentLanguage()] || skiCopy.en)[3];
+    promo.lastElementChild.textContent = estimate?.skiDiscount ? "−" + formatSek(estimate.skiDiscount) : "";
     const lengthNote = document.querySelector("[data-length-discount]");
     lengthNote.textContent = estimate && guests && !unavailable && estimate.lengthDiscount
         ? bookingPriceNote() : "";
@@ -496,6 +527,7 @@ function renderCalendar() {
 
     const year = visibleMonth.getFullYear();
     const month = visibleMonth.getMonth();
+    showSkiOffer(year === 2027 && month === 0 && skiOpen());
     const firstDay = new Date(year, month, 1);
     const offset = (firstDay.getDay() + 6) % 7;
     const start = addDays(firstDay, -offset);
@@ -555,6 +587,9 @@ function renderCalendar() {
             && hasUnavailableBetween(checkInInput.value, key);
 
         const nightPrice = getNightPrice(day, getSelectedGuests(), nightsBetween(checkInInput.value, checkOutInput.value) || 0);
+        if (nightPrice && skiOpen() && skiNight(key) && (!checkOutInput.value || !checkInInput.value || (skiNight(checkInInput.value) && checkOutInput.value <= "2027-01-24"))) {
+            nightPrice.amount -= skiRate(Math.round(nightPrice.amount * 100)) / 100;
+        }
         const guide = unavailable && !past ? "×" : nightPrice && !past ? formatShortSek(nightPrice.amount) : "—";
         button.innerHTML = `<span class="calendar-date">${day.getDate()}</span><span class="calendar-rate">${guide}</span>`;
         button.setAttribute("aria-label", `${key}: ${unavailable ? tr("Unavailable") : nightPrice ? formatSek(nightPrice.amount) : tr("Price on request")}`);
@@ -693,6 +728,7 @@ async function loadAvailability() {
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (requestSending || requestComplete || form.querySelector("[name=botcheck]")?.checked) return;
+    const reviewedPromo = document.querySelector("[data-ski-row]").style.display !== "none";
     requestSending=true;
     validateSelection();
     await loadAvailability();
@@ -719,6 +755,10 @@ form.addEventListener("submit", async (event) => {
     const message = formatValue(formData, "message");
     const nights = nightsBetween(checkIn, checkOut);
     const estimate = getStayEstimate(checkIn, checkOut, guests);
+    if (reviewedPromo && !estimate?.skiDiscount) {
+        helpText.textContent = ({sv:"Priset har ändrats. Kontrollera summan och skicka igen.",de:"Bitte den neuen Preis prüfen und erneut senden.",nl:"Controleer de nieuwe prijs en verstuur opnieuw."})[currentLanguage()] || "Please review the updated price and submit again.";
+        return;
+    }
 
     if (!nights) {
         helpText.textContent = tr("Please choose a check-out date after check-in.");
@@ -740,6 +780,7 @@ form.addEventListener("submit", async (event) => {
  `Geschatte totaalprijs: ${estimate ? formatSek(estimate.total) : "Op aanvraag"}`,
  `Verblijf: ${estimate ? formatSek(estimate.accommodation) : "Op aanvraag"}`,
  `Rechtstreekse korting: ${estimate ? formatSek(estimate.directDiscount) : "Nog te bevestigen"}`,
+        ...(estimate?.skiDiscount ? [(currentLanguage() === "nl" ? skiCopy.nl : skiCopy.en)[3] + ": −" + formatSek(estimate.skiDiscount)] : []),
  `Schoonmaak: ${formatSek(pricing.cleaning)} per verblijf`, `Beddengoed: ${formatSek(Number(guests) * pricing.linenPerGuest)}`, "",
  `Naam: ${name}`, `E-mail: ${email}`, `Telefoon / WhatsApp: ${phone}`, `Land: ${country}`, "", "Over ons en ons verblijf:", message, "",
  "Laat ons weten of deze data beschikbaar zijn en wat de definitieve prijs is.",
@@ -756,6 +797,7 @@ form.addEventListener("submit", async (event) => {
         `Estimated price: ${estimate ? `${formatSek(estimate.total)} total (${formatSek(estimate.average)} accommodation per night average)` : "Not calculated"}`,
         `Accommodation: ${estimate ? formatSek(estimate.accommodation) : "Price on request"}`,
         `Direct booking discount (eligible nights): ${estimate ? formatSek(estimate.directDiscount) : "To be confirmed"}`,
+        ...(estimate?.skiDiscount ? [(currentLanguage() === "nl" ? skiCopy.nl : skiCopy.en)[3] + ": −" + formatSek(estimate.skiDiscount)] : []),
         `Cleaning: ${formatSek(pricing.cleaning)} per stay`,
         `Bed linen: ${formatSek(Number(guests) * pricing.linenPerGuest)}`,
         "",

@@ -1,0 +1,9 @@
+.ski-offer{display:flex;align-items:center;gap:16px;background:#102433;color:#fff;padding:16px;border-radius:16px;margin-bottom:20px;font:400 14px/1.45 system-ui;container-type:inline-size}
+.ski-pair{display:flex;gap:5px;flex:0 0 34%}
+.ski-pair img{width:calc(50% - 3px);height:158px;object-fit:cover;border-radius:55px 55px 6px 6px}
+.ski-offer b,.ski-offer strong{display:block;margin-bottom:6px}
+.ski-offer b{font:24px/1.1 Georgia,serif}
+.ski-offer strong,[data-ski-row]{color:#eac383}
+@media(max-width:600px){.ski-offer{display:block}.ski-pair{margin-bottom:12px}.ski-pair img{height:172px;object-position:50% 45%}}
+
+.price-lines [data-ski-row]{color:inherit;font-weight:600}
