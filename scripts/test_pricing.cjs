@@ -3,7 +3,7 @@ const vm=require('vm');
 const assert=require('node:assert/strict');
 const root=require('path').resolve(__dirname, '..') + '/';
 const nodes=new Map();
-const element=()=>({value:'',textContent:'',dataset:{},setAttribute(){},setCustomValidity(message){this.validationMessage=message},querySelector(){return this.submitButton??=element()},reportValidity(){return false},handlers:{},addEventListener(name,fn){this.handlers[name]=fn},children:[],appendChild(child){this.children.push(child)},classList:{values:new Set(),contains(name){return this.values.has(name)},add(name){this.values.add(name)},remove(name){this.values.delete(name)}}});
+const element=()=>({value:'',textContent:'',dataset:{},style:{},remove(){},firstElementChild:{},lastElementChild:{},setAttribute(){},setCustomValidity(message){this.validationMessage=message},querySelector(){return this.submitButton??=element()},reportValidity(){return false},handlers:{},addEventListener(name,fn){this.handlers[name]=fn},children:[],appendChild(child){this.children.push(child)},classList:{values:new Set(),contains(name){return this.values.has(name)},add(name){this.values.add(name)},remove(name){this.values.delete(name)}}});
 class FixtureDate extends Date {constructor(...args){super(...(args.length?args:["2026-09-11T12:00:00Z"]));} static now(){return Date.parse("2026-09-11T12:00:00Z");}}
 const context=vm.createContext({window:{addEventListener(){},dispatchEvent(){}},document:{querySelector(s){if(!nodes.has(s))nodes.set(s,element());return nodes.get(s)},querySelectorAll(){return []},createElement:element},Intl,Date:FixtureDate,Set,URLSearchParams,console,Event,CustomEvent,AbortController,setTimeout,clearTimeout});
 vm.runInContext(fs.readFileSync(root+'pricing-data.js','utf8'),context);
