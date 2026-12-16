@@ -17,3 +17,7 @@
 .site-navbar .site-brand::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:40px;height:40px;background:url("/favicon.svg") center/contain no-repeat}
 @media(max-width:700px){.site-navbar .site-brand{padding-left:38px}.site-navbar .site-brand::before{width:33px;height:33px}}
 @media(max-width:370px){.site-navbar .site-brand{font-size:13px;padding-left:34px}.site-navbar .site-brand::before{width:28px;height:28px}}
+
+/* Five language links, keeping the established two-by-two mobile navigation. */
+@media(max-width:520px){.site-navbar.navbar{gap:12px 5px;padding-inline:12px}.site-navbar .site-brand{font-size:15px}.site-navbar .site-languages{gap:3px}.site-navbar .site-languages a{width:29px;height:32px}}
+@media(max-width:370px){.site-navbar .site-brand{font-size:12px;padding-left:32px}.site-navbar .site-languages a{width:25px;height:29px}.site-navbar .site-languages{gap:2px}}

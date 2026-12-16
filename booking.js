@@ -38,12 +38,14 @@ const bookingEmail = "alexander_hjelm@hotmail.com";
 ].forEach((element) => element?.setAttribute("data-no-translate", ""));
 
 const monthNames = {
+    fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
     nl: ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"],
     en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     sv: ["Januari", "Februari", "Mars", "April", "Maj", "Juni", "Juli", "Augusti", "September", "Oktober", "November", "December"],
     de: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
 };
 const weekdayNames = {
+    fr: ["lun.","mar.","mer.","jeu.","ven.","sam.","dim."],
     nl: ["ma","di","wo","do","vr","za","zo"],
     en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     sv: ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"],
@@ -97,6 +99,7 @@ function guestLabel(value) {
     if (language === "de") {
         return guests === 1 ? "1 Gast" : `${guests} Gäste`;
     }
+    if (language === "fr") return guests === 1 ? "1 voyageur" : `${guests} voyageurs`;
     if (language === "nl") return guests === 1 ? "1 gast" : `${guests} gasten`;
     return guests === 1 ? "1 guest" : `${guests} guests`;
 }
@@ -114,6 +117,7 @@ function nightLabel(value) {
     if (language === "de") {
         return nights === 1 ? "1 Nacht" : `${nights} Nächte`;
     }
+    if (language === "fr") return nights === 1 ? "1 nuit" : `${nights} nuits`;
     if (language === "nl") return nights === 1 ? "1 nacht" : `${nights} nachten`;
     return nights === 1 ? "1 night" : `${nights} nights`;
 }
@@ -240,6 +244,7 @@ function minimumStay(checkIn) {
 function minimumStayMessage(checkIn) {
     const nights = minimumStay(checkIn);
     return ({
+        fr: `Minimum ${nights} nuits pour cette date d’arrivée. Choisissez un départ ultérieur.`,
         sv: `Minst ${nights} nätter vid vald ankomst. Välj ett senare utcheckningsdatum.`,
         en: `Minimum ${nights} nights for this arrival date. Choose a later check-out date.`,
         de: `Mindestens ${nights} Nächte bei diesem Anreisedatum. Wählen Sie ein späteres Abreisedatum.`,
@@ -248,7 +253,7 @@ function minimumStayMessage(checkIn) {
 }
 
 function formatSek(amount) {
-    return new Intl.NumberFormat(currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "sv" ? "sv-SE" : currentLanguage() === "de" ? "de-DE" : "en-GB", {
+    return new Intl.NumberFormat(currentLanguage() === "fr" ? "fr-FR" : currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "sv" ? "sv-SE" : currentLanguage() === "de" ? "de-DE" : "en-GB", {
         style: "currency",
         currency: pricing.currency,
         minimumFractionDigits: 0,
@@ -280,6 +285,7 @@ function getNightPrice(date, guests = "", stayNights = 0) {
 
 
 const skiCopy = {
+ fr:["Escapade au ski en Dalécarlie","15 % de remise supplémentaire sur l’hébergement","Séjournez au moins deux nuits entre le 11 et le 24 janvier 2027. Envoyez votre demande au plus tard le 22 décembre 2026. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
  sv:["Skidweekend i Dalarna","15 % extra rabatt på boendet","Minst två nätter mellan 11 och 24 januari 2027. Skicka förfrågan senast 22 december 2026. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
  en:["Ski getaway in Dalarna","Extra 15% off accommodation","Stay at least two nights between 11 and 24 January 2027. Request by 22 December 2026. Standard cleaning and linen fees apply.","January discount (15%)"],
  de:["Skiurlaub in Dalarna","15 % zusätzlich auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 11. bis 24. Januar 2027. Anfrage bis 22. Dezember 2026 senden. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
@@ -333,7 +339,7 @@ function getSeasonSummary() {
     return tr("Direct booking rate");
 }
 
-function bookingPriceNote() { return ({"sv":"Under VM 24 februari–9 mars är boendekostnaden 10 % lägre vid direktbokning än vårt Airbnb-pris, även efter veckorabatt från sju nätter. Städning 850 kr per vistelse och sängkläder 150 kr per gäst tillkommer och ingår i totalpriset. Ingen rabattkod behövs. Övriga datum har separata prisregler.","en":"For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules.","de":"Vom 24. Februar bis 9. März ist der Unterkunftspreis bei Direktbuchung 10 % niedriger als unser Airbnb-Preis, auch nach dem Wochenrabatt ab sieben Nächten. Reinigung von 850 SEK pro Aufenthalt und Bettwäsche von 150 SEK pro Gast kommen hinzu und sind im Gesamtpreis enthalten. Kein Rabattcode erforderlich. Für andere Termine gelten eigene Preisregeln.","nl":"Van 24 februari tot en met 9 maart is de verblijfprijs bij rechtstreeks boeken 10% lager dan onze Airbnb-prijs, ook na de weekkorting vanaf zeven nachten. Schoonmaak van SEK 850 per verblijf en beddengoed van SEK 150 per gast worden toegevoegd en zijn inbegrepen in het totaal. Geen kortingscode nodig. Voor andere data gelden aparte prijsregels."})[currentLanguage()] || "For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules."; }
+function bookingPriceNote() { return ({"fr":"Du 24 février au 9 mars, le prix de l’hébergement en direct est inférieur de 10 % à notre prix Airbnb, remise hebdomadaire comprise dès sept nuits. Le ménage (850 SEK par séjour) et le linge (150 SEK par voyageur) sont ajoutés et inclus dans le total. Aucun code requis. Les autres dates suivent des règles tarifaires distinctes.","sv":"Under VM 24 februari–9 mars är boendekostnaden 10 % lägre vid direktbokning än vårt Airbnb-pris, även efter veckorabatt från sju nätter. Städning 850 kr per vistelse och sängkläder 150 kr per gäst tillkommer och ingår i totalpriset. Ingen rabattkod behövs. Övriga datum har separata prisregler.","en":"For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules.","de":"Vom 24. Februar bis 9. März ist der Unterkunftspreis bei Direktbuchung 10 % niedriger als unser Airbnb-Preis, auch nach dem Wochenrabatt ab sieben Nächten. Reinigung von 850 SEK pro Aufenthalt und Bettwäsche von 150 SEK pro Gast kommen hinzu und sind im Gesamtpreis enthalten. Kein Rabattcode erforderlich. Für andere Termine gelten eigene Preisregeln.","nl":"Van 24 februari tot en met 9 maart is de verblijfprijs bij rechtstreeks boeken 10% lager dan onze Airbnb-prijs, ook na de weekkorting vanaf zeven nachten. Schoonmaak van SEK 850 per verblijf en beddengoed van SEK 150 per gast worden toegevoegd en zijn inbegrepen in het totaal. Geen kortingscode nodig. Voor andere data gelden aparte prijsregels."})[currentLanguage()] || "For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules."; }
 
 function getSeasonNote() {
     return tr("Final price is confirmed before booking.");
@@ -540,10 +546,10 @@ function renderCalendar() {
     calendarGrid.innerHTML = "";
     calendarGrid.setAttribute("aria-busy", String(!availabilityLoaded));
 
-    const weekLabel = {sv: "Vecka", en: "Week", de: "Kalenderwoche"}[language] || "Week";
+    const weekLabel = {fr: "Semaine",sv: "Vecka", en: "Week", de: "Kalenderwoche"}[language] || "Week";
     const weekHeader = document.createElement("div");
     weekHeader.className = "calendar-weekday calendar-week-heading";
-    weekHeader.textContent = {sv: "V.", en: "Wk", de: "KW"}[language] || "Wk";
+    weekHeader.textContent = {fr: "Sem.",sv: "V.", en: "Wk", de: "KW"}[language] || "Wk";
     weekHeader.setAttribute("aria-label", weekLabel);
     calendarGrid.appendChild(weekHeader);
 
@@ -650,7 +656,7 @@ function updateCalendarStatus() {
     if (availabilityLoaded && availabilityUpdatedAt) {
         const updated = new Date(availabilityUpdatedAt);
         calendarStatus.textContent = tr("Calendar updated {date}. Send a request; we confirm availability personally.", {
-            date: updated.toLocaleDateString(currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "en" ? "en-GB" : currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "sv" ? "sv-SE" : "de-DE"),
+            date: updated.toLocaleDateString(currentLanguage() === "fr" ? "fr-FR" : currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "en" ? "en-GB" : currentLanguage() === "fr" ? "fr-FR" : currentLanguage() === "nl" ? "nl-NL" : currentLanguage() === "sv" ? "sv-SE" : "de-DE"),
         });
         return;
     }
@@ -756,7 +762,7 @@ form.addEventListener("submit", async (event) => {
     const nights = nightsBetween(checkIn, checkOut);
     const estimate = getStayEstimate(checkIn, checkOut, guests);
     if (reviewedPromo && !estimate?.skiDiscount) {
-        helpText.textContent = ({sv:"Priset har ändrats. Kontrollera summan och skicka igen.",de:"Bitte den neuen Preis prüfen und erneut senden.",nl:"Controleer de nieuwe prijs en verstuur opnieuw."})[currentLanguage()] || "Please review the updated price and submit again.";
+        helpText.textContent = ({fr:"Vérifiez le prix actualisé puis renvoyez la demande.",sv:"Priset har ändrats. Kontrollera summan och skicka igen.",de:"Bitte den neuen Preis prüfen und erneut senden.",nl:"Controleer de nieuwe prijs en verstuur opnieuw."})[currentLanguage()] || "Please review the updated price and submit again.";
         return;
     }
 

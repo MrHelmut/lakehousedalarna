@@ -106,3 +106,6 @@ build_vm()
 from finalize_languages import build as finalize
 finalize()
 print('Generated 30 public pages: 12 core, 4 destination guides, 6 seasonal guides, 4 VM pages, 4 privacy pages and reciprocal sitemap.')
+
+# French static pages use the reviewed translation dictionary.
+subprocess.check_call(["python3", str(ROOT/"scripts/build_french.py")])

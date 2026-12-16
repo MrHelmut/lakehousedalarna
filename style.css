@@ -4895,3 +4895,5 @@ a.lake-map-button:focus-visible,.whatsapp-contact a:focus-visible,.whatsapp-floa
 .photo-preview-host{position:relative}
 .photo-brand--thumb{right:auto!important;bottom:auto!important;transform:translateY(-100%);z-index:1}
 .gallery-grid .photo-brand img,.space-images .photo-brand img{display:block;width:48%;height:auto;max-height:none;max-width:none;aspect-ratio:auto;object-fit:contain;transform:none;border-radius:0;box-shadow:none;background:transparent;transition:none}
+
+.flag-fr{background:linear-gradient(90deg,#0055a4 0 33.333%,#fff 33.333% 66.667%,#ef4135 66.667% 100%);}
