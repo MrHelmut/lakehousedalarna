@@ -1,0 +1,31 @@
+/* Mobile winter hero only. Desktop and summer keep their existing styling. */
+@media(max-width:700px){
+  .winter-hero:not(.summer-hero){
+    min-height:0;
+    background:#14273b;
+  }
+  .winter-hero:not(.summer-hero) .hero-overlay{background:none;}
+  .winter-hero:not(.summer-hero) .hero-content{
+    width:100%;
+    padding:calc(var(--mobile-nav-height, 166px) + 8px) 20px 26px;
+  }
+  .winter-hero:not(.summer-hero) .season-switch{
+    margin-bottom:8px;
+    background:#152b3db8;
+  }
+  .winter-hero:not(.summer-hero) .season-switch button{padding:7px 21px;font-size:15px;}
+  .winter-hero:not(.summer-hero) .welcome::before{
+    content:"";
+    display:block;
+    width:calc(100% + 40px);
+    margin:0 -20px 16px;
+    aspect-ratio:1;
+    background:url("images/site/winter-hero-airbnb-mobile.webp") center/contain no-repeat;
+  }
+  .winter-hero:not(.summer-hero) .welcome{font-size:10px;letter-spacing:1.9px;line-height:1.5;margin:0 0 8px;}
+  .winter-hero:not(.summer-hero) h1{font-size:clamp(29px,8.5vw,46px);line-height:1.13;margin:0 0 12px;}
+  .winter-hero:not(.summer-hero) .hero-text{font-size:15px;line-height:1.55;margin:0 auto 14px;}
+  .winter-hero:not(.summer-hero) .hero-benefits{font-size:12px;line-height:1.5;margin:0 0 14px;}
+  .winter-hero:not(.summer-hero) .primary-btn{padding:13px 22px;font-size:15px;line-height:1.5;}
+  .winter-hero:not(.summer-hero) .hero-facts{margin-top:16px;}
+}
