@@ -61,7 +61,8 @@ h2{margin:12px 0;font-size:33px}
 .features{font-size:12px}
 .months{gap:4px}
 .months button{font-size:12px}
-a{font-size:14px}
+a{font-size:14px;margin-right:42px;padding:8px 10px;text-align:center;gap:8px}
+@media(max-width:355px){a:after{display:none}}
 .control{font-size:12px}
 }
 
