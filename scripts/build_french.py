@@ -97,6 +97,10 @@ for en,routes in clusters.items():
  source=strip_fr(file(en).read_text())
  parser=French();parser.feed(source)
  result=cache(add_language(''.join(parser.out),target,True))
+ if target=='fr/maison-vacances-suede/':
+  faq=Path('content/fr-summer-faq.html').read_text(encoding='utf-8').strip()
+  result,count=re.subn(r'<section class="guest-faq[^>]*>.*?</section>',lambda _:faq,result,flags=re.S)
+  assert count==1,target
  if target=='privacy/fr.html':result=result.replace('</head>','<style>html[lang=fr] .privacy-languages{flex-wrap:wrap}html[lang=fr] .privacy-content{overflow-wrap:anywhere}</style></head>')
  p=file(target);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(result);changed.append(str(p))
  for r in routes:
