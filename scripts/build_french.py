@@ -116,3 +116,6 @@ for en,routes in clusters.items():
 ET.register_namespace('',ns['s']);ET.register_namespace('xhtml',ns['x'])
 Path('sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>'+ET.tostring(sitemap,encoding='unicode'));changed.append('sitemap.xml')
 print("Generated 8 French pages and reciprocal language links.")
+
+from optimize_summer import build as optimize_summer
+optimize_summer()
