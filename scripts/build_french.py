@@ -90,13 +90,14 @@ def add_language(s,dst,active=False):
  assert n==1,dst
  return s
 def cache(s):
- return re.sub(r'((?:src|href)="/(?:i18n\.js|analytics-consent\.js|euro-estimate\.js|booking\.js|house-photos\.js|site-navigation\.css|style\.css|seo\.js))(?:\?[^"]*)?"',r'\1?v=20261216-fr"',s)
+ return re.sub(r'((?:src|href)="/(?:i18n\.js|analytics-consent\.js|euro-estimate\.js|booking\.js|house-photos\.js|site-navigation\.css|style\.css|seo\.js))(?:\?[^"]*)?"',r'\1?v=20261217-fr"',s)
 changed=[]
 for en,routes in clusters.items():
  target=FR[en]
  source=strip_fr(file(en).read_text())
  parser=French();parser.feed(source)
  result=cache(add_language(''.join(parser.out),target,True))
+ if target=='privacy/fr.html':result=result.replace('</head>','<style>html[lang=fr] .privacy-languages{flex-wrap:wrap}html[lang=fr] .privacy-content{overflow-wrap:anywhere}</style></head>')
  p=file(target);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(result);changed.append(str(p))
  for r in routes:
   p=file(r);s=p.read_text()
