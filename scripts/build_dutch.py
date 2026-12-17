@@ -43,6 +43,10 @@ def build():
    result=result.replace('Photo credits for this preview','Fotobronnen')
   if dst=='privacy/nl.html':
    result=result.replace('href="/privacy/nl.html">English','href="/privacy/en.html">English')
+  if dst=='nl/vakantiehuis-zweden/index.html':
+   faq=(ROOT/'content/nl-summer-faq.html').read_text(encoding='utf-8').strip()
+   result,count=re.subn(r'<section class="guest-faq[^>]*>.*?</section>',lambda _:faq,result,flags=re.S)
+   assert count==1,dst
   if dst.startswith('nl/'):
    result=re.sub(r'<script type="application/ld\+json">.*?</script>','',result,flags=re.S)
    result=add_markup(result,'nl','https://lakehousedalarna.com/'+dst.removesuffix('index.html'),html.unescape(re.search('<title>(.*?)</title>',result)[1]),html.unescape(re.search('name="description" content="([^"]+)"',result)[1]))
