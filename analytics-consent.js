@@ -103,6 +103,43 @@
     window.gtag('event',event,{send_to:ID,site_language:lang(),...params});
     return true;
   }
+  function measureAutumn() {
+    const root=document.getElementById('autumn-2027')?.shadowRoot;
+    if(!root)return;
+    const link=root.querySelector('a');
+    const buttons=[...root.querySelectorAll('.months button')];
+    if(!link||buttons.length!==3)return;
+    const placement='autumn_2027';
+    let selected=false, viewed=false;
+    function view(){
+      if(!viewed&&!document.hidden) viewed=!!track('autumn_2027_view',{placement});
+    }
+    if('IntersectionObserver' in window){
+      let visible=false;
+      const check=()=>{if(visible)view();};
+      const observer=new IntersectionObserver(entries=>{
+        visible=entries.at(-1).intersectionRatio>=0.5;
+        check();
+      },{threshold:0.5});
+      observer.observe(root.querySelector('h2'));
+      window.addEventListener('lakehouse-analytics-ready',check);
+      document.addEventListener('visibilitychange',check);
+    }
+    function record(action){
+      const month=new URL(link.href).searchParams.get('month');
+      if(!/^2027-(09|10|11)$/.test(month))return;
+      view();
+      const params={placement,calendar_month:month,month_choice:selected?'active':'default'};
+      // Keep months reportable by event name even without custom dimensions.
+      track('autumn_2027_'+action+'_'+month.slice(-2)+(selected?'':'_default'),params);
+      if(action==='open')track('booking_click',{...params,destination:'booking'});
+    }
+    buttons.forEach(button=>button.addEventListener('click',()=>{
+      selected=true;
+      record('select');
+    }));
+    link.addEventListener('click',()=>record('open'));
+  }
   function trackCalendar(event, name) {
     const source=event.detail?.params || {}, params={placement:'booking_calendar'};
     // Explicit allowlist prevents accidental form content reaching Google.
@@ -167,5 +204,7 @@
     if(choice==='accepted')window.dispatchEvent(new Event('lakehouse-analytics-ready'));
   }
   window.lakeConsent={open:()=>show(true)};
+  if(document.readyState==='complete'||document.getElementById('autumn-2027')?.shadowRoot)measureAutumn();
+  else document.addEventListener('DOMContentLoaded',measureAutumn,{once:true});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
