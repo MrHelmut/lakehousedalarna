@@ -28,6 +28,34 @@ export class FirestoreStageStore {
     const snap=await this.db.doc('bookingNextOutbox/'+id+'-guest_confirmed').get();
     return snap.exists?snap.data().status:'not_queued';
   }
+  async queuedOwnerReviewIds(limit=10){
+    if(!Number.isInteger(limit)||limit<1||limit>10)throw Error('Invalid mail batch size');
+    const snap=await this.db.collection('bookingNextOutbox').where('kind','==','owner_review').where('status','==','queued').limit(limit).get();
+    return snap.docs.map(d=>d.data().id);
+  }
+  async claimOwnerReview(id,now){
+    if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!Number.isFinite(now))throw Error('Invalid test mail claim');
+    const db=this.db,event=db.doc('bookingNextOutbox/'+id+'-owner_review');
+    return db.runTransaction(async tx=>{
+      const [e,b]=await Promise.all([tx.get(event),tx.get(db.doc('bookingNextRequests/'+id))]);
+      if(e.data()?.kind!=='owner_review'||e.data()?.status!=='queued')return null;
+      const booking=b.data();
+      if(!booking||!/^SYNTHETIC\b/.test(booking.guest?.name||'')||!booking.guest?.email?.endsWith('@example.invalid')||
+         booking.status!=='pending_review'||!(booking.expiresAt>now)){
+        tx.update(event,{status:'skipped',finishedAt:this.serverTimestamp()});return null;
+      }
+      tx.update(event,{status:'sending',attemptedAt:this.serverTimestamp()});return booking;
+    });
+  }
+  async finishOwnerReview(id,status,messageId){
+    if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!['sent','skipped','needs_attention'].includes(status)||
+       (status==='sent'&&(typeof messageId!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(messageId))))throw Error('Invalid owner delivery state');
+    const ref=this.db.doc('bookingNextOutbox/'+id+'-owner_review');
+    await this.db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);if(snap.data()?.status!=='sending')return;
+      tx.update(ref,{status,finishedAt:this.serverTimestamp(),...(status==='sent'?{messageId}:{})});
+    });
+  }
   async transaction(fn) {
     const db=this.db;
     return db.runTransaction(async transaction=>{
