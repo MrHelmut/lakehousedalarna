@@ -23,6 +23,7 @@ export function makeHandler({flow,store,ownerAuth,guestGuard,webhookSecret}) {
         if(path==='/owner/requests')return result(200,await store.transaction(tx=>tx.requests()));
         if(path==='/owner/approve')return result(200,{status:await flow.approve(input.id,owner,input.airbnbChecked)});
         if(path==='/owner/decline')return result(200,{status:await flow.decline(input.id,owner)});
+        if(path==='/owner/reconcile')return result(200,{requiresAttention:await flow.reconcile()});
         return result(404,{error:'Not found'});
       }
       if(!await guestGuard(headers,input))return result(403,{error:'Request not verified'});

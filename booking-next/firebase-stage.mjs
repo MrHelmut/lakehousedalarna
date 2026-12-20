@@ -1,24 +1,24 @@
-// Deployment candidate: not deployed. Dedicated Firebase stage project only.
+// Deployment candidate: same Firebase project, exclusively a dedicated NAMED database.
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getAppCheck } from 'firebase-admin/app-check';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import { readFile } from 'node:fs/promises';
 import { BookingFlow } from './core.mjs';
 import { FirestoreStageStore } from './firestore-store.mjs';
 import { StripeSandbox } from './stripe-sandbox.mjs';
 import { makeHandler } from './http-api.mjs';
+import { STAGE_DATABASE, STAGE_RUNTIME, assertStageTarget, verifyStageIdentity } from './stage-config.mjs';
 
 const stripeKey=defineSecret('STRIPE_TEST_KEY'), webhook=defineSecret('STRIPE_TEST_WEBHOOK');
 let instance;
 async function setup(){
   if(instance)return instance;
   const projectId=process.env.GCLOUD_PROJECT;
-  if(!/^lake-house-dalarna-booking-test(?:-[a-z0-9]+)?$/.test(projectId||''))throw Error('Unsafe project for test deployment');
-  const app=initializeApp({projectId}),db=getFirestore(app);
+  assertStageTarget(projectId,STAGE_DATABASE);
+  const app=initializeApp({projectId}),db=getFirestore(app,STAGE_DATABASE);
   const store=new FirestoreStageStore({db,projectId,serverTimestamp:()=>FieldValue.serverTimestamp()});
   const pricing=JSON.parse(await readFile(new URL('./pricing-snapshot.json',import.meta.url)));
   const stripe=new StripeSandbox({key:stripeKey.value(),accountId:process.env.EXPECTED_STRIPE_TEST_ACCOUNT,
@@ -33,8 +33,8 @@ async function setup(){
     try {
       const token=headers.authorization?.match(/^Bearer (.+)$/)?.[1];
       if(!token)return null;
-      const identity=await getAuth(app).verifyIdToken(token,true);
-      if(identity.email_verified!==true)return null;
+      const identity=await getAuth(app).verifyIdToken(token);
+      if(!verifyStageIdentity(identity,process.env.EXPECTED_TEST_OWNER_UID))return null;
       const member=await db.doc('members/'+identity.uid).get();
       return member.exists&&member.data().active===true&&member.data().role==='owner'?{uid:identity.uid,role:'owner'}:null;
     }catch{return null;}
@@ -45,13 +45,21 @@ async function setup(){
       const token=headers['x-firebase-appcheck'];
       if(!token)return false;
       const claim=await getAppCheck(app).verifyToken(token);
-      return !!claim.appId;
+      if(!process.env.EXPECTED_TEST_APP_ID||claim.appId!==process.env.EXPECTED_TEST_APP_ID)return false;
+      // Staging is private to the verified owner, even when simulating a guest.
+      if(!(await ownerAuth(headers)))return false;
+      const ref=db.doc('bookingNextLimits/'+new Date().toISOString().slice(0,10));
+      return db.runTransaction(async tx=>{
+        const snap=await tx.get(ref),count=snap.exists?snap.data().count:0;
+        if(!Number.isInteger(count)||count>=100)return false;
+        tx.set(ref,{count:count+1,updatedAt:FieldValue.serverTimestamp()});return true;
+      });
     }catch{return false;}
   };
   const api=makeHandler({flow,store,ownerAuth,guestGuard,webhookSecret:webhook.value()});
   instance={flow,api};return instance;
 }
-export const bookingApi=onRequest({region:'europe-west1',secrets:[stripeKey,webhook],cors:false,maxInstances:2},async(req,res)=>{
+export const bookingNextTestApi=onRequest({region:'europe-north1',serviceAccount:STAGE_RUNTIME,secrets:[stripeKey,webhook],cors:false,maxInstances:1,minInstances:0,concurrency:4,timeoutSeconds:60,memory:'256MiB'},async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.headers.origin===process.env.STAGING_ORIGIN){
     res.set('Access-Control-Allow-Origin',process.env.STAGING_ORIGIN);
@@ -64,6 +72,4 @@ export const bookingApi=onRequest({region:'europe-west1',secrets:[stripeKey,webh
     res.status(out.status).json(out.body);
   }catch{res.status(503).json({error:'Staging service not configured'});}
 });
-export const bookingExpiry=onSchedule({schedule:'every 5 minutes',region:'europe-west1',secrets:[stripeKey,webhook]},async()=>{
-  const {flow}=await setup();const errors=await flow.reconcile();if(errors.length)throw Error('Booking reconciliation requires operator review');
-});
+// No scheduled service or customer mail delivery in staging. Reconcile manually.

@@ -1,9 +1,9 @@
-// Staging infrastructure only. Refuses the existing production Firebase project.
-// Mirrors reserved/confirmed records exactly as the existing owner portal expects.
+import { assertStageFirestore } from './stage-config.mjs';
+// Existing Firebase project, but exclusively the dedicated NAMED test database.
+// The runtime must also have IAM limited to that database. The default DB is never used.
 export class FirestoreStageStore {
   constructor({db,projectId,serverTimestamp}) {
-    if(!/^lake-house-dalarna-booking-test(?:-[a-z0-9]+)?$/.test(projectId||'') ||
-      db.projectId && db.projectId!==projectId)throw Error('Use an isolated booking-test Firebase project');
+    assertStageFirestore(db,projectId);
     Object.assign(this,{db,serverTimestamp});
   }
   async transaction(fn) {
@@ -15,6 +15,7 @@ export class FirestoreStageStore {
         transaction.get(lock),transaction.get(db.collection('bookingNextRequests')),transaction.get(db.collection('bookings'))
       ]);
       const entries=new Map(reqSnap.docs.map(d=>[d.id,d.data()]));
+      if(entries.size>=100)throw Error('Test data limit reached; operator review required');
       const changes=new Map(),notifications=new Map();
       const external=bookingSnap.docs.filter(d=>!d.id.startsWith('owner-bookingnext-')).map(d=>({id:d.id,...d.data()}));
       const tx={get:id=>entries.get(id),requests:()=>[...entries.values()],external:()=>external,
@@ -30,7 +31,7 @@ export class FirestoreStageStore {
         transaction.set(db.doc('bookings/'+mirrorId),{source:'direct-portal',status,arrival:r.arrival,
           departure:r.departure,guestName:status==='confirmed'?r.guest.name:'',guests:String(r.guests),
           noteLanguage:['sv','en','de'].includes(r.guest.language)?r.guest.language:'en',
-          address:'Harn�sudden 26',updatedAt:this.serverTimestamp(),updatedBy:'booking-test-backend'},{merge:true});
+          address:'TEST - not a real cleaning assignment',updatedAt:this.serverTimestamp(),updatedBy:'booking-test-backend'},{merge:true});
       }
       for(const [key,event] of notifications)transaction.create(db.doc('bookingNextOutbox/'+key),{...event,createdAt:this.serverTimestamp(),status:'queued'});
       if(changes.size)transaction.set(lock,{revision:(lockSnap.exists?lockSnap.data().revision:0)+1});

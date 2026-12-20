@@ -9,7 +9,7 @@
 * Stripe-hosted checkout authorizes 25% of total (card test mode initially). No card information ever reaches this backend. The guest agrees to the specified charge if accepted. The owner has 24 hours, limited further by the actual authorization's expiry.
 * Owner verifies live Airbnb availability before approving. Only then capture the deposit, verify exact currency, amount, reference and successful capture, and mark booking confirmed. Declining or expiry cancels the authorization before releasing the dates. Unknown outcomes remain blocked for operator reconciliation.
 * Confirmation records 25% paid, 25% due 90 days before arrival, 50% due 30 days before. Past-due instalments are due within 48 hours after confirmation (before check-in and no later than the next instalment). Less than 30 days before arrival: 75% due within 48 hours and before check-in. No subsequent automatic card charges. The payment terms must be displayed to and accepted by the guest before checkout; finalize the precise cancellation rules and check-in deadline before real use.
-* Firebase stage-store candidate mirrors reservations and confirmations using the existing portal data model and shared calendar lock, only in a dedicated separate Firebase project. Never point it at the production cleaning project. Pending/declined records are not cleaning events.
+* Firebase stage-store candidate mirrors reservations and confirmations using the existing portal data model and shared calendar lock, exclusively in named database `booking-next-test` of the existing Firebase project. Never access `(default)`. Pending/declined records are not cleaning events.
 * Stripe events are verified with HMAC signature and test-mode checks, and payments are retrieved server-side. Duplicate and ambiguous capture responses are reconciled without a scheduled job initiating a charge.
 * Outbox queues owner notification and guest confirmation exactly once per event. Confirmation content is rendered in Swedish, English, German, Dutch and French only after successful capture. The prototype does not deliver messages or automatically block Airbnb.
 
@@ -24,15 +24,21 @@ node preview.mjs
 
 Navigate to http://127.0.0.1:8765. All data is fictional; the clock and calendar are fixed to an illustrative December 2026 scenario. The fake checkout has no card fields and cannot charge money. The local owner token is deliberately fake and is not accepted by the cloud candidate.
 
-## Staging launch gate (not performed)
+## Staging launch gate
 
-1. Owner approves a separate non-production Firebase project ID beginning `lake-house-dalarna-booking-test`, hosting/Functions costs and test-only setup. Never use production Stripe keys, the live cleaning Firebase project or real guest details.
-2. Install and pin dependencies, configure the separate project's Firebase Auth verified test owner, Firestore with deny-by-default client rules, App Check and abuse/rate limits. Populate synthetic availability. Stage HTTPS frontend and setup/return routes, with the five existing site languages and matching rate data. Confirm cancellation, payment disclosure and privacy wording before acceptance.
+1. Owner approved Blaze with a SEK 50 budget alert. The existing project `lake-house-dalarna-cleaning` has the new locked named database `booking-next-test` in Stockholm. A SEK 50 Cloud Functions spend cap is also configured. Never use production Stripe keys, default Firestore database or real guest details.
+2. Install and pin dependencies. Configure a dedicated runtime service account `booking-next-test-runtime`, with database-level IAM condition for only `booking-next-test`, no other data access, no broad roles. Verify an attempted default database access is denied without reading any document. Configure test owner UID, separate staging app, App Check, and test-only availability. Stage HTTPS frontend and setup/return routes, with the five existing site languages and matching rate data. Confirm cancellation, payment disclosure and privacy wording before acceptance.
 3. Configure the **Lakehousedalarna Stripe test sandbox** through secret storage (test key, expected account ID, signing secret), not committed files. Subscribe to the relevant test webhook events. This initial adapter accepts test **cards only**. Klarna and PayPal require separate eligibility, authorization-window and full checkout testing before enabling them.
-4. Deploy the Firebase stage functions only into that dedicated test project, hook up staging frontend & owner authenticated dashboard. Add a test email provider/outbox worker and prove delivery to an approved test inbox. Configure retry, expiration, monitoring, alerts, and data retention.
+4. Deploy only the named stage function `bookingNextTestApi` with the dedicated runtime identity, hook up staging frontend & owner authenticated dashboard. Access to stage guest routes requires the test owner's identity and a verified stage App Check token. Stage has no scheduled job (manual owner reconcile). Add a test email provider/outbox worker and prove delivery to an approved test inbox. Configure retry, expiration, monitoring, alerts, and data retention.
 5. Run test-mode Stripe authorization, approve/capture, decline, time expiry, failed capture, webhook duplicate/replay and confirmation email in the staging deployment. Inspect public date-only mirror, cleaning records, owner roles and no double booking. Simulate a conflict with Airbnb. Verify cross-channel availability separately; current Airbnb sync is not two-way.
 6. Only after joint review and explicit go-live approval, engineer a production adapter, install production secrets, finalize abuse controls/durable reconciliation and operations, integrate guest flow with all site languages, and update the live website. Do not copy stage settings or fake test owner credentials into production. Actual payment, calendar, email and staging end-to-end testing remain unverified until deployed.
 
 ## Design note
 
-The sandbox code intentionally refuses live Stripe keys and the existing Firebase project. There is no production deployment toggle. A separate reviewed production release is required.
+The sandbox code intentionally refuses live Stripe keys and the default Firestore database. There is no production deployment toggle. A separate reviewed production release is required.
+
+## Real named-database smoke test, fake gateway
+
+`GOOGLE_CLOUD_PROJECT=lake-house-dalarna-cleaning BOOKING_TEST_DATABASE=booking-next-test node cloud-smoke.mjs`
+
+Only run under an identity limited to the named test database. This creates synthetic confirmed, declined and expired records and tests the actual Firestore transaction/mirror. It intentionally never charges a card or delivers emails.
