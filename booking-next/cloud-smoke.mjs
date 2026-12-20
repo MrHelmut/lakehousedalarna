@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore,FieldValue } from 'firebase-admin/firestore';
-import { STAGE_PROJECT,STAGE_DATABASE,assertStageTarget } from './stage-config.mjs';
+import { execFileSync } from 'node:child_process';
+import { Firestore,FieldValue } from '@google-cloud/firestore';
+import { GoogleAuth,OAuth2Client } from 'google-auth-library';
+import { STAGE_PROJECT,STAGE_DATABASE,STAGE_RUNTIME,assertStageTarget } from './stage-config.mjs';
 import { FirestoreStageStore } from './firestore-store.mjs';
 import { BookingFlow } from './core.mjs';
 import { FakeStripe } from './stripe-sandbox.mjs';
@@ -13,7 +14,18 @@ import { bookingConfirmation } from './confirmation.mjs';
 
 if(process.env.BOOKING_TEST_DATABASE!==STAGE_DATABASE||process.env.GOOGLE_CLOUD_PROJECT!==STAGE_PROJECT)throw Error('Explicit named test database and project required');
 assertStageTarget(process.env.GOOGLE_CLOUD_PROJECT,process.env.BOOKING_TEST_DATABASE);
-const app=initializeApp({projectId:STAGE_PROJECT}),db=getFirestore(app,STAGE_DATABASE);
+// Request a short-lived access token as the test-only service account; never print or persist it.
+const accessToken=execFileSync('gcloud',['auth','print-access-token','--impersonate-service-account='+STAGE_RUNTIME,'--quiet'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+if(!accessToken)throw Error('Missing test token');
+const probe='__booking_next_access_probe__/'+randomUUID();
+for(const [database,expected] of [[STAGE_DATABASE,404],['(default)',403]]){
+  const response=await fetch('https://firestore.googleapis.com/v1/projects/'+STAGE_PROJECT+'/databases/'+database+'/documents/'+probe,{headers:{Authorization:'Bearer '+accessToken}});
+  assert.equal(response.status,expected,'Unexpected permission on '+database+'; stopping without accessing live data');
+}
+console.log('PASS: test identity can access named database; default database access denied');
+const client=new OAuth2Client();client.setCredentials({access_token:accessToken});
+const auth=new GoogleAuth({authClient:client,projectId:STAGE_PROJECT});
+const db=new Firestore({projectId:STAGE_PROJECT,databaseId:STAGE_DATABASE,auth});
 const store=new FirestoreStageStore({db,projectId:STAGE_PROJECT,serverTimestamp:()=>FieldValue.serverTimestamp()});
 const pricing=JSON.parse(await readFile(new URL('./pricing-snapshot.json',import.meta.url)));
 let clock=Date.parse('2026-12-20T17:00:00Z');
