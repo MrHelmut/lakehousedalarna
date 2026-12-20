@@ -12,6 +12,7 @@ import { StripeSandbox } from './stripe-sandbox.mjs';
 import { makeHandler } from './http-api.mjs';
 import { STAGE_DATABASE, STAGE_RUNTIME, assertStageTarget, verifyStageIdentity } from './stage-config.mjs';
 export { bookingPrivatePilot,bookingPrivateWebhook,bookingPrivateExpiry } from './private-pilot-cloud.mjs';
+export { bookingPrivateOwnerReviewMail } from './owner-notification-cloud.mjs';
 
 const stripeKey=defineSecret('STRIPE_TEST_KEY'), webhook=defineSecret('STRIPE_TEST_WEBHOOK');
 let instance;
