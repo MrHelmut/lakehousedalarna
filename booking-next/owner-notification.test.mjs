@@ -25,6 +25,9 @@ test('owner alert fixed destination, correct amounts and deadline, never guest o
   assert.deepEqual(result.body,{testOnly:true,examined:1,sent:1,requiresAttention:0});
   assert.equal(f.state(),'sent');assert.equal(f.sent(),1);
   assert.deepEqual(f.body().to,['owner@example.invalid']);
+  assert.equal(f.body().subject,'TEST - Ny bokningsf\u00f6rfr\u00e5gan att granska');
+  assert(f.body().text.includes('En fiktiv bokningsf\u00f6rfr\u00e5gan v\u00e4ntar p\u00e5 ditt godk\u00e4nnande.'));
+  assert(!f.body().text.includes('\ufffd'));
   assert.match(f.body().text,/TEST/);assert.match(f.body().text,/2027-01-07/);
   assert.match(f.body().text,/2[\s\u00a0]500/);assert.match(f.body().text,/10[\s\u00a0]000/);
   assert(!f.body().text.includes(item.guest.email));assert(!f.body().text.includes('https://'));
