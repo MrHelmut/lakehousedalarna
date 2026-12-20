@@ -67,7 +67,7 @@ a{font-size:14px;margin-right:42px;padding:8px 10px;text-align:center;gap:8px}
 }
 
 </style>
-<section class="panel" aria-labelledby="heading"><div class="photo"><img loading="lazy" decoding="async" alt="" src="/autumn-rogsjon-2027.webp">
+<section class="panel" aria-labelledby="heading"><div class="photo"><img loading="lazy" decoding="async" alt="" src="/autumn-rogsjon-2027.webp" srcset="/images/site/autumn-rogsjon-2027-mobile-780.webp 780w, /autumn-rogsjon-2027.webp 854w" sizes="(max-width:850px) 92vw, 48vw" width="854" height="1518">
 <img loading="lazy" decoding="async" alt="" src="/images/site/webp/living-room-sunset.webp" hidden>
 <img loading="lazy" decoding="async" alt="" src="/images/site/webp/sauna.webp" hidden><div class="control"><div id="caption" aria-live="polite"></div><button class="arrow">‹</button><button class="arrow">›</button></div></div>
 <section class="copy"><div class="tag"></div><h2 id="heading"></h2><p id="desc"></p><div class="features"></div><strong id="choose"></strong><div class="months" role="group" aria-labelledby="choose"></div><a class="availability"></a><p id="note"></p><p id="drive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 14l8-5V3a2 2 0 0 1 4 0v6l8 5v2l-8-2v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 2z"/></svg><span></span></p></section></section>`;

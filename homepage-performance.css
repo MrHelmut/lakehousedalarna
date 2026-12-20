@@ -1,0 +1,6 @@
+/* Homepage-only optimized background; same composition and overlay. */
+.booking-section{background-image:url("/images/site/booking-sunset-performance.webp")}
+/* Reserve the final consent height where localized copy wraps when Poppins arrives. */
+@media (min-width:341px) and (max-width:370px){html:is([lang="fr"],[lang="de"]) .cookie-banner[data-initial-consent]{min-height:177px}}
+@media (max-width:340px){.cookie-banner[data-initial-consent]{min-height:196px}}
+@media (min-width:1200px) and (max-width:1450px){html[lang="sv"] .cookie-banner[data-initial-consent]{min-height:94px}}

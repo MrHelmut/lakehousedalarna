@@ -166,9 +166,12 @@
     if(event.detail)event.detail.sent=Boolean(sent);
   }
   function init() {
-    banner=document.createElement('section');banner.className='cookie-banner';banner.hidden=true;
-    // In normal flow: never covers photography, navigation or booking controls.
-    document.body.prepend(banner);
+    banner=document.querySelector('body > .cookie-banner[data-initial-consent]');
+    if(!banner){
+      banner=document.createElement('section');banner.className='cookie-banner';banner.hidden=true;
+      // In normal flow: never covers photography, navigation or booking controls.
+      document.body.prepend(banner);
+    }
     const offsetNav=()=>document.documentElement.style.setProperty('--consent-nav-offset',Math.max(0,banner.getBoundingClientRect().bottom)+'px');
     new ResizeObserver(offsetNav).observe(banner);
     window.addEventListener('scroll',offsetNav,{passive:true});
