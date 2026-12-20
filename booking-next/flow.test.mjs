@@ -28,6 +28,27 @@ test('mixed campaign nights and non-campaign fee behavior',()=>{
   assert.equal(q.discount,Math.round(391700*.15)+Math.round(391700*.2));
   assert.equal(quote({...input,arrival:'2027-02-01',departure:'2027-02-03'},pricing,now()).discount,0);
 });
+test('short-notice balance has an exact Stockholm deadline before arrival, including daylight saving',()=>{
+  const q={arrival:'2027-01-08',total:1000000,deposit:250000,balance:750000};
+  const winter=paymentSchedule(q,Date.parse('2027-01-07T21:00:00Z'));
+  assert.equal(winter[1].dueAt,Date.parse('2027-01-07T23:00:00Z'));
+  const summer=paymentSchedule({...q,arrival:'2027-03-29'},Date.parse('2027-03-28T18:00:00Z'));
+  assert.equal(summer[1].dueAt,Date.parse('2027-03-28T22:00:00Z'));
+  const nearNext=paymentSchedule({...q,arrival:'2027-07-12'},Date.parse('2027-06-11T19:00:00Z'));
+  assert.equal(nearNext[1].dueAt,Date.parse('2027-06-11T22:00:00Z'));
+  assert.equal(nearNext[1].noLaterThanDate,'2027-06-12');
+  assert.equal(nearNext.reduce((sum,p)=>sum+p.amount,0),q.total);
+});
+test('card review is shortened before imminent arrival and ordinary enquiries remain possible',async()=>{
+  const f=fixture();
+  f.advance(Date.parse('2027-01-06T16:00:00Z')-f.now());
+  const id=await f.authorized();
+  assert.equal(f.store.data.get(id).expiresAt,Date.parse('2027-01-06T23:00:00Z'));
+  f.advance(Date.parse('2027-01-06T23:00:00Z')-f.now());
+  await assert.rejects(f.flow.approve(id,owner,true),{code:'state'});
+  assert.equal(f.stripe.captures,0);
+  await assert.rejects(f.flow.quote(f.input),{code:'dates'});
+});
 test('manual authorization does not capture or confirm until verified owner approval',async()=>{
   const f=fixture(),id=await f.authorized();
   assert.equal(f.stripe.captures,0);assert.equal(f.store.data.get(id).status,'pending_review');
@@ -141,3 +162,4 @@ test('Stripe API adapter uses test-only key, correct account, manual capture and
   assert.equal(body.get('payment_intent_data[capture_method]'),'manual');assert.equal(body.get('line_items[0][price_data][unit_amount]'),'271270');
   assert.equal(body.get('payment_method_types[0]'),'card');assert.equal(calls[1].options.headers['Idempotency-Key'],'checkout-example');
 });
+
