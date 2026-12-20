@@ -4,3 +4,9 @@
 @media (min-width:341px) and (max-width:370px){html:is([lang="fr"],[lang="de"]) .cookie-banner[data-initial-consent]{min-height:177px}}
 @media (max-width:340px){.cookie-banner[data-initial-consent]{min-height:196px}}
 @media (min-width:1200px) and (max-width:1450px){html[lang="sv"] .cookie-banner[data-initial-consent]{min-height:94px}}
+
+@media (min-width:701px){.hero.winter-hero:not(.summer-hero){background-image:url("/images/site/winter-cover-desktop.webp")}}
+.hero-facts strong{display:block;font-size:34px;margin-bottom:6px;color:white}
+@media(max-width:768px){.hero-facts strong{font-size:22px;line-height:1.2;word-break:break-word}}
+main .primary-btn{color:#102a3a}
+footer [data-explore-link] a{color:#f2d198;text-decoration:underline;text-underline-offset:3px}
