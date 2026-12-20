@@ -4900,3 +4900,18 @@ a.lake-map-button:focus-visible,.whatsapp-contact a:focus-visible,.whatsapp-floa
 
 /* Contextual seasonal guide link; local to the new intro link. */
 .intro .intro-guide{margin:14px 0 0;font-size:15px;line-height:1.55}.intro .intro-guide a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+
+.stay-total:not([hidden]){
+    grid-column:1 / -1;
+    margin:20px 0 12px;
+    padding:20px 12px;
+    background:#102a3a;
+    color:white;
+    border-radius:14px;
+    text-align:center;
+    line-height:1.4;
+    font-size:1rem;
+}
+.stay-total [data-total-label]{letter-spacing:.08em;text-transform:uppercase;font-size:.85rem}
+.stay-total strong{display:block;color:white;font-size:clamp(1.6rem,6vw,2.4rem);margin:4px 0}
+.stay-total [data-total-share]{color:#ffdfa3}

@@ -406,7 +406,23 @@ function isSelectedRangeDate(key) {
     return key >= checkInInput.value && key <= checkOutInput.value;
 }
 
+function showStayTotal(total, guests, nights) {
+    const language = currentLanguage();
+    const [label, unit] = ({
+        sv: ["Totalpris", "per person och natt"],
+        en: ["Total price", "per person per night"],
+        fr: ["Prix total", "par personne et par nuit"],
+        de: ["Gesamtpreis", "pro Person und Nacht"],
+        nl: ["Totaalprijs", "per persoon per nacht"]
+    })[language] || ["Total price", "per person per night"];
+    document.querySelector("[data-total-label]").textContent = label;
+    document.querySelector("[data-total-amount]").textContent = formatSek(Math.round(total));
+    document.querySelector("[data-total-share]").textContent = formatSek(Math.round(total / (guests * nights))) + " " + unit;
+    document.querySelector("[data-stay-total]").hidden = false;
+}
+
 function updateSummary() {
+    document.querySelector("[data-stay-total]").hidden = true;
     window.lakeHouseEuro?.render(null, currentLanguage());
     validateSelection();
     const priceLabels = { comparison: "Accommodation before direct discount", directDiscount: "Direct booking discount (eligible nights)", accommodation: "Accommodation", cleaning: "Cleaning", linen: "Bed linen" };
@@ -508,6 +524,7 @@ function updateSummary() {
         return;
     }
 
+    showStayTotal(estimate.total, guests, nights);
     window.lakeHouseEuro?.render(estimate.total, currentLanguage());
     summaryStatus.textContent = tr("Looks available");
     priceEstimate.textContent = tr("{total} estimated", { total: formatSek(estimate.total) });
