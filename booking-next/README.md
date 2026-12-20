@@ -11,7 +11,7 @@
 * Confirmation records 25% paid, 25% due 90 days before arrival, 50% due 30 days before. Past-due instalments are due within 48 hours after confirmation (before check-in and no later than the next instalment). Less than 30 days before arrival: 75% due within 48 hours and before check-in. No subsequent automatic card charges. The payment terms must be displayed to and accepted by the guest before checkout; finalize the precise cancellation rules and check-in deadline before real use.
 * Firebase stage-store candidate mirrors reservations and confirmations using the existing portal data model and shared calendar lock, only in a dedicated separate Firebase project. Never point it at the production cleaning project. Pending/declined records are not cleaning events.
 * Stripe events are verified with HMAC signature and test-mode checks, and payments are retrieved server-side. Duplicate and ambiguous capture responses are reconciled without a scheduled job initiating a charge.
-* Outbox queues owner notification and guest confirmation exactly once per event. The prototype does not deliver messages or automatically block Airbnb.
+* Outbox queues owner notification and guest confirmation exactly once per event. Confirmation content is rendered in Swedish, English, German, Dutch and French only after successful capture. The prototype does not deliver messages or automatically block Airbnb.
 
 ## Local test
 

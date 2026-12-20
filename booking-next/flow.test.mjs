@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 import { BookingFlow, MemoryStore, quote, deadlineMs, paymentSchedule } from './core.mjs';
 import { FakeStripe, StripeSandbox, verifyWebhook } from './stripe-sandbox.mjs';
+import { bookingConfirmation } from './confirmation.mjs';
 const pricing=JSON.parse(await fs.readFile(new URL('./pricing-snapshot.json',import.meta.url)));
 const owner={uid:'synthetic-owner',role:'owner'};
 function fixture(){
@@ -49,6 +50,18 @@ test('long, medium and short-notice instalments add up exactly without later deb
   assert(medium[1].dueAt);assert.equal(medium[1].noLaterThanDate,'2027-06-12');
   const short=paymentSchedule(q,Date.parse('2027-07-10T10:00:00Z'));
   assert.equal(short.length,2);assert.equal(short[1].amount,q.balance);assert.equal(short[1].beforeCheckin,true);
+});
+test('confirmation content is only generated for a paid, verified booking in all five languages',async()=>{
+  const f=fixture(),id=await f.authorized();
+  assert.throws(()=>bookingConfirmation(f.store.data.get(id)));
+  await f.flow.approve(id,owner,true);
+  for(const language of ['sv','en','de','nl','fr']){
+    const r=structuredClone(f.store.data.get(id));r.guest.language=language;
+    const message=bookingConfirmation(r);
+    assert.equal(message.to,'guest@example.invalid');
+    assert.match(message.text,/2027-01-07/);assert.match(message.text,/2027-01-10/);
+    assert.match(message.subject,/Lake House Dalarna/);
+  }
 });
 test('declining cancels authorization, never captures and reopens dates',async()=>{
   const f=fixture(),id=await f.authorized();assert.equal(await f.flow.decline(id,owner),'rejected');
