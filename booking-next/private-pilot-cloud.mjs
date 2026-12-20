@@ -7,10 +7,11 @@ import { BookingFlow } from './core.mjs';
 import { FirestoreStageStore } from './firestore-store.mjs';
 import { StripeSandbox } from './stripe-sandbox.mjs';
 import { makePrivatePilot,makePilotWebhook } from './private-pilot-api.mjs';
+import { makePrivateExpiry } from './expiry-pilot.mjs';
 import { makeResendTestMailer } from './resend-mail.mjs';
 import { STAGE_PROJECT,STAGE_DATABASE,assertStageTarget } from './stage-config.mjs';
 
-let basePromise,apiPromise,webhookPromise;
+let basePromise,apiPromise,webhookPromise,expiryPromise;
 async function base(){
   if(!basePromise)basePromise=(async()=>{
     if(process.env.BOOKING_TEST_PROJECT!==STAGE_PROJECT||process.env.PILOT_MODE!=='isolated-named-test-only')throw Error('Explicit isolated test mode required');
@@ -56,4 +57,15 @@ export async function bookingPrivateWebhook(req,res){
     const handler=await webhookPromise;
     const out=await handler({method:req.method,path:req.path,headers:req.headers,raw:req.rawBody||Buffer.alloc(0)});send(res,out);
   }catch{send(res,{status:503,body:{error:'Test webhook not configured'}});}
+}
+
+// Separate IAM-private function. Only its scheduler identity and project admins
+// can invoke it; it has no guest/owner routes or ability to capture a payment.
+export async function bookingPrivateExpiry(req,res){
+  try{
+    if(process.env.PILOT_EXPIRY_MODE!=='isolated-named-test-expiry-only')throw Error('Explicit expiry test mode required');
+    if(!expiryPromise)expiryPromise=(async()=>{const {flow,store}=await base();return makePrivateExpiry({flow,store});})();
+    const handler=await expiryPromise;
+    send(res,await handler({method:req.method,path:req.path,raw:req.rawBody||Buffer.alloc(0)}));
+  }catch{send(res,{status:503,body:{error:'Test expiry not configured'}});}
 }
