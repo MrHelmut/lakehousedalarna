@@ -273,23 +273,19 @@ function getNightPrice(date, guests = "", stayNights = 0) {
     if (!Number.isFinite(base)) return null;
     const extraGuests = Math.max(0, (Number(guests) || 1) - pricing.includedGuests);
     const vmNight = key >= "2027-02-24" && key < "2027-03-10";
-    const airbnbLengthRate = vmNight ? (stayNights >= 28 ? pricing.monthlyDiscount : stayNights >= 7 ? 0.10 : 0) : 0;
-    const airbnbAmount = base * (1 - airbnbLengthRate) + extraGuests * pricing.extraGuestNightly;
-    if (vmNight) {
-        const discount = airbnbAmount * 0.10;
-        return { airbnbAmount, discountRate: 0.10, discount, amount: Math.round((airbnbAmount - discount) * 100) / 100 };
-    }
-    const discountRate = (pricing.directDiscountExclusions || []).some(range => key >= range.start && key < range.end) ? 0 : stayNights >= 28 ? pricing.monthlyDiscount : pricing.directDiscount;
-    return { airbnbAmount, discountRate, discount: base * discountRate, amount: Math.round((airbnbAmount - base * discountRate) * 100) / 100 };
+    const excluded = pricing.monthlyDiscountExclusions.some(range => key >= range.start && key < range.end);
+    const rate = stayNights >= 28 && (vmNight || !excluded) ? pricing.monthlyDiscount
+        : vmNight && stayNights >= 7 ? 0.10 : 0;
+    return { amount: Math.round((base * (1 - rate) + extraGuests * pricing.extraGuestNightly) * 100) / 100 };
 }
 
 
 const skiCopy = {
- fr:["Escapade au ski en Dalécarlie","15 % de remise supplémentaire sur l’hébergement","Séjournez au moins deux nuits entre le 4 et le 24 janvier 2027, avec un départ au plus tard le 24 janvier. Par exemple, du 7 au 10, du 14 au 17 ou du 21 au 24 janvier. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
- sv:["Skidweekend i Dalarna","15 % extra rabatt på boendet","Minst två nätter mellan 4 och 24 januari 2027. Utcheckning senast 24 januari. Exempelvis 7–10, 14–17 eller 21–24 januari. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
- en:["Ski getaway in Dalarna","Extra 15% off accommodation","Stay at least two nights between 4 and 24 January 2027. Check out by 24 January. For example, 7–10, 14–17 or 21–24 January. Standard cleaning and linen fees apply.","January discount (15%)"],
- de:["Skiurlaub in Dalarna","15 % zusätzlich auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 4. bis 24. Januar 2027. Abreise spätestens am 24. Januar. Zum Beispiel 7.–10., 14.–17. oder 21.–24. Januar. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
- nl:["Skiweekend in Dalarna","15% extra korting op je verblijf","Minimaal twee nachten tussen 4 en 24 januari 2027. Uitchecken uiterlijk 24 januari. Bijvoorbeeld 7–10, 14–17 of 21–24 januari. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
+ fr:["Escapade au ski en Dalécarlie","15 % de remise sur l’hébergement","Séjournez au moins deux nuits entre le 4 et le 24 janvier 2027, avec un départ au plus tard le 24 janvier. Par exemple, du 7 au 10, du 14 au 17 ou du 21 au 24 janvier. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
+ sv:["Skidweekend i Dalarna","15 % rabatt på boendet","Minst två nätter mellan 4 och 24 januari 2027. Utcheckning senast 24 januari. Exempelvis 7–10, 14–17 eller 21–24 januari. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
+ en:["Ski getaway in Dalarna","15% off accommodation","Stay at least two nights between 4 and 24 January 2027. Check out by 24 January. For example, 7–10, 14–17 or 21–24 January. Standard cleaning and linen fees apply.","January discount (15%)"],
+ de:["Skiurlaub in Dalarna","15 % auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 4. bis 24. Januar 2027. Abreise spätestens am 24. Januar. Zum Beispiel 7.–10., 14.–17. oder 21.–24. Januar. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
+ nl:["Skiweekend in Dalarna","15% korting op je verblijf","Minimaal twee nachten tussen 4 en 24 januari 2027. Uitchecken uiterlijk 24 januari. Bijvoorbeeld 7–10, 14–17 of 21–24 januari. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
 };
 function skiOpen() {
     return Date.now() < Date.parse("2027-01-24T00:00:00+01:00");
@@ -312,26 +308,22 @@ function showSkiOffer(show) {
 function getStayEstimate(checkIn, checkOut, guests) {
     const nights = nightsBetween(checkIn, checkOut);
     if (!nights) return null;
-    let airbnbSubtotal = 0;
-    let discountSubtotal = 0;
+    let subtotal = 0;
     for (let day = parseDateKey(checkIn); day < parseDateKey(checkOut); day = addDays(day, 1)) {
         const price = getNightPrice(day, guests, nights);
         if (!price) return null;
-        airbnbSubtotal += price.airbnbAmount;
-        discountSubtotal += price.discount;
+        subtotal += price.amount;
     }
     const lengthDiscount = nights >= 28 ? pricing.monthlyDiscount : 0;
-    // VM comparison includes Airbnb length discounts; cleaning and linen are unchanged.
-    const comparisonCents = Math.round(airbnbSubtotal * 100);
-    const discountCents = Math.round(discountSubtotal * 100);
+    const comparisonCents = Math.round(subtotal * 100);
     const skiDiscount = skiOpen() && nights >= 2 && skiNight(checkIn) && checkOut <= "2027-01-24"
-        ? skiRate(comparisonCents - discountCents) / 100 : 0;
-    const accommodation = (comparisonCents - discountCents - Math.round(skiDiscount * 100)) / 100;
+        ? skiRate(comparisonCents) / 100 : 0;
+    const accommodation = (comparisonCents - Math.round(skiDiscount * 100)) / 100;
     const cleaning = pricing.cleaning;
     const linen = (Number(guests) || 0) * pricing.linenPerGuest;
     const total = Math.round((accommodation + cleaning + linen) * 100) / 100;
     return { skiDiscount, total, accommodation, cleaning, linen, comparison: comparisonCents / 100,
-        directDiscount: discountCents / 100, lengthDiscount, nights,
+        lengthDiscount, nights,
         average: accommodation / nights, labels: [] };
 }
 
@@ -339,7 +331,7 @@ function getSeasonSummary() {
     return tr("Direct booking rate");
 }
 
-function bookingPriceNote() { return ({"fr":"Du 24 février au 9 mars, le prix de l’hébergement en direct est inférieur de 10 % à notre prix Airbnb, remise hebdomadaire comprise dès sept nuits. Le ménage (850 SEK par séjour) et le linge (150 SEK par voyageur) sont ajoutés et inclus dans le total. Aucun code requis. Les autres dates suivent des règles tarifaires distinctes.","sv":"Under VM 24 februari–9 mars är boendekostnaden 10 % lägre vid direktbokning än vårt Airbnb-pris, även efter veckorabatt från sju nätter. Städning 850 kr per vistelse och sängkläder 150 kr per gäst tillkommer och ingår i totalpriset. Ingen rabattkod behövs. Övriga datum har separata prisregler.","en":"For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules.","de":"Vom 24. Februar bis 9. März ist der Unterkunftspreis bei Direktbuchung 10 % niedriger als unser Airbnb-Preis, auch nach dem Wochenrabatt ab sieben Nächten. Reinigung von 850 SEK pro Aufenthalt und Bettwäsche von 150 SEK pro Gast kommen hinzu und sind im Gesamtpreis enthalten. Kein Rabattcode erforderlich. Für andere Termine gelten eigene Preisregeln.","nl":"Van 24 februari tot en met 9 maart is de verblijfprijs bij rechtstreeks boeken 10% lager dan onze Airbnb-prijs, ook na de weekkorting vanaf zeven nachten. Schoonmaak van SEK 850 per verblijf en beddengoed van SEK 150 per gast worden toegevoegd en zijn inbegrepen in het totaal. Geen kortingscode nodig. Voor andere data gelden aparte prijsregels."})[currentLanguage()] || "For 24 February–9 March, the accommodation price is 10% lower when booking directly than our Airbnb price, including its weekly discount for stays of seven nights or more. Cleaning at SEK 850 per stay and linen at SEK 150 per guest are added and included in the total. No discount code is needed. Other dates have separate pricing rules."; }
+function bookingPriceNote() { return ({"sv":"Totalpriset inkluderar städning (850 kr per vistelse) och sängkläder (150 kr per gäst).","en":"The total includes cleaning (SEK 850 per stay) and bed linen (SEK 150 per guest).","fr":"Le total comprend le ménage (850 SEK par séjour) et le linge de lit (150 SEK par personne).","nl":"De totaalprijs is inclusief schoonmaak (850 SEK per verblijf) en bedlinnen (150 SEK per gast).","de":"Im Gesamtpreis enthalten sind Reinigung (850 SEK pro Aufenthalt) und Bettwäsche (150 SEK pro Gast)."})[currentLanguage()] || "The total includes cleaning (SEK 850 per stay) and bed linen (SEK 150 per guest)."; }
 
 function getSeasonNote() {
     return tr("Final price is confirmed before booking.");
@@ -425,7 +417,7 @@ function updateSummary() {
     document.querySelector("[data-stay-total]").hidden = true;
     window.lakeHouseEuro?.render(null, currentLanguage());
     validateSelection();
-    const priceLabels = { comparison: "Accommodation before direct discount", directDiscount: "Direct booking discount (eligible nights)", accommodation: "Accommodation", cleaning: "Cleaning", linen: "Bed linen" };
+    const priceLabels = { accommodation: "Accommodation", cleaning: "Cleaning", linen: "Bed linen" };
     document.querySelectorAll("[data-price-label]").forEach(element => { element.textContent = tr(priceLabels[element.dataset.priceLabel]); });
     const checkIn = checkInInput.value;
     const checkOut = checkOutInput.value;
@@ -437,7 +429,7 @@ function updateSummary() {
 
     document.querySelectorAll("[data-price-breakdown] strong").forEach(element => {
         const key = element.dataset.priceValue;
-        element.textContent = estimate && guests && !unavailable ? `${key === "directDiscount" ? "−" : ""}${formatSek(estimate[key])}` : "—";
+        element.textContent = estimate && guests && !unavailable ? formatSek(estimate[key]) : "—";
     });
     const promo = document.querySelector("[data-ski-row]");
     promo.style.display = estimate?.skiDiscount && guests && !unavailable ? "" : "none";
@@ -801,8 +793,7 @@ form.addEventListener("submit", async (event) => {
  `Aankomst: ${checkIn}`, `Vertrek: ${checkOut}`, `Nachten: ${nights}`,
  `Gasten: ${guests} (${adults} volwassenen, ${children} kinderen)`,
  `Geschatte totaalprijs: ${estimate ? formatSek(estimate.total) : "Op aanvraag"}`,
- `Verblijf: ${estimate ? formatSek(estimate.accommodation) : "Op aanvraag"}`,
- `Rechtstreekse korting: ${estimate ? formatSek(estimate.directDiscount) : "Nog te bevestigen"}`,
+ `Verblijf: ${estimate ? formatSek(estimate.comparison) : "Op aanvraag"}`,
         ...(estimate?.skiDiscount ? [(currentLanguage() === "nl" ? skiCopy.nl : skiCopy.en)[3] + ": −" + formatSek(estimate.skiDiscount)] : []),
  `Schoonmaak: ${formatSek(pricing.cleaning)} per verblijf`, `Beddengoed: ${formatSek(Number(guests) * pricing.linenPerGuest)}`, "",
  `Naam: ${name}`, `E-mail: ${email}`, `Telefoon / WhatsApp: ${phone}`, `Land: ${country}`, "", "Over ons en ons verblijf:", message, "",
@@ -818,8 +809,7 @@ form.addEventListener("submit", async (event) => {
         `Nights: ${nights}`,
         `Guests: ${guests} (${adults} adults, ${children} children)`,
         `Estimated price: ${estimate ? `${formatSek(estimate.total)} total (${formatSek(estimate.average)} accommodation per night average)` : "Not calculated"}`,
-        `Accommodation: ${estimate ? formatSek(estimate.accommodation) : "Price on request"}`,
-        `Direct booking discount (eligible nights): ${estimate ? formatSek(estimate.directDiscount) : "To be confirmed"}`,
+        `Accommodation: ${estimate ? formatSek(estimate.comparison) : "Price on request"}`,
         ...(estimate?.skiDiscount ? [(currentLanguage() === "nl" ? skiCopy.nl : skiCopy.en)[3] + ": −" + formatSek(estimate.skiDiscount)] : []),
         `Cleaning: ${formatSek(pricing.cleaning)} per stay`,
         `Bed linen: ${formatSek(Number(guests) * pricing.linenPerGuest)}`,
