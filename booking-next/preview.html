@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="sv">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lake House Dalarna - bokningsfl�de, test</title>
+<title>Lake House Dalarna – bokningsflöde, test</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#213b32;background:#f6f5f0}header{background:#183c30;color:#fff;padding:22px max(5vw,24px);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header strong{font:500 24px Georgia,serif}header small{background:#e8bc78;color:#38260c;border-radius:4px;padding:5px 10px}main{max-width:1120px;margin:40px auto;padding:0 20px;display:grid;grid-template-columns:1.15fr .85fr;gap:24px}section{border:1px solid #d5dad3;background:#fff;padding:30px;border-radius:10px;box-shadow:0 6px 20px #0000000a}h1,h2{font-family:Georgia,serif;margin:0 0 15px;line-height:1.2}h1{font-size:35px}h2{font-size:25px}p{margin:10px 0 18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}label{display:block;font-weight:600}input,select,textarea{width:100%;margin-top:5px;border:1px solid #aeb8af;background:#fff;border-radius:5px;padding:10px;font:inherit;color:#213b32}input[type=checkbox]{width:auto;margin-right:8px}button{border:0;border-radius:5px;background:#215b44;color:white;padding:13px 15px;font-weight:650;font-size:15px;cursor:pointer;margin:8px 4px 0 0}button.secondary{border:1px solid #61776a;color:#214c38;background:white}button.danger{background:#a13d34}button:disabled{opacity:.5;cursor:default}.summary{background:#f1f5f0;border-radius:7px;padding:20px;margin-top:18px}.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0}.total{font-weight:bold;font-size:22px;border-top:1px solid #c1d0c4;padding-top:10px}.muted{color:#566a5d;font-size:14px}.card{border:1px solid #cdd8cc;margin:12px 0;padding:16px;border-radius:7px}.status{font-weight:600;color:#1f6041;min-height:25px}.notice{font-size:14px;color:#66400a;background:#fff4d8;padding:12px;border-radius:5px}a{color:#215b44}hr{border:none;border-top:1px solid #d5ded7;margin:20px 0} [hidden]{display:none!important}@media(max-width:780px){main{grid-template-columns:1fr;margin:20px auto}section{padding:22px}.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header><strong>Lake House Dalarna</strong><small>Lokalt test - inga riktiga betalningar</small></header>
+<header><strong>Lake House Dalarna</strong><small>Lokalt test – inga riktiga betalningar</small></header>
 <main>
 <section>
 <h1>Boka din vistelse</h1>
-<p>V�lj datum och se totalpriset. Handpenningen reserveras f�rst, och dras endast om v�rden godk�nner bokningen.</p>
+<p>Välj datum och se totalpriset. Handpenningen reserveras först, och dras endast om värden godkänner bokningen.</p>
 <form id="guest">
 <div class="grid">
 <label>Ankomst<input type="date" name="arrival" value="2027-01-07" required></label>
@@ -24,21 +24,21 @@
 <div id="details" hidden>
 <hr>
 <div class="grid">
-<label>Namn<input name="name" value="Testg�st" required></label>
+<label>Namn<input name="name" value="Testgäst" required></label>
 <label>E-post<input type="email" name="email" value="gast@example.invalid" required></label>
 <label>Telefon<input name="phone" value="+460000000" required></label>
 <label>Land<input name="country" value="Sverige" required></label>
 </div>
-<p><label>Ber�tta om er vistelse<textarea name="message" rows="2">Testbokning, inte en riktig g�st.</textarea></label></p>
-<label><input type="checkbox" name="termsAccepted" required>Jag godk�nner att 25 % reserveras och dras f�rst n�r v�rden godk�nner.</label>
-<p class="muted">25 % ytterligare 90 dagar f�re ankomst och 50 % 30 dagar f�re. Om en betalningsfrist redan har passerat ska den f�rfallna delen betalas inom 48 timmar, alltid f�re incheckning och n�sta betalningsfrist. Bokningen bekr�ftas f�rst efter att f�rsta betalningen har verifierats.</p>
-<button type="submit">Forts�tt till s�ker betalning (simulerad)</button>
+<p><label>Berätta om er vistelse<textarea name="message" rows="2">Testbokning, inte en riktig gäst.</textarea></label></p>
+<label><input type="checkbox" name="termsAccepted" required>Jag godkänner att 25 % reserveras och dras först när värden godkänner.</label>
+<p class="muted">25 % ytterligare 90 dagar före ankomst och 50 % 30 dagar före. Om en betalningsfrist redan har passerat ska den förfallna delen betalas inom 48 timmar, alltid före incheckning och nästa betalningsfrist. Bokningen bekräftas först efter att första betalningen har verifierats.</p>
+<button type="submit">Fortsätt till säker betalning (simulerad)</button>
 </div>
-<p id="guestStatus" class="status" role="status"></p><a href="#" id="question">St�ll en fr�ga utan betalningsuppgifter</a>
+<p id="guestStatus" class="status" role="status"></p><a href="#" id="question">Ställ en fråga utan betalningsuppgifter</a>
 </form>
-<div id="checkout" hidden><hr><h2>Simulerad Stripe Checkout</h2><p>Inga kortuppgifter beh�vs eller ska anges. Knappen simulerar en godk�nd kortreservation, inte en betalning.</p><button id="authorize">Reservera handpenningen (test)</button></div>
+<div id="checkout" hidden><hr><h2>Simulerad Stripe Checkout</h2><p>Inga kortuppgifter behövs eller ska anges. Knappen simulerar en godkänd kortreservation, inte en betalning.</p><button id="authorize">Reservera handpenningen (test)</button></div>
 </section>
-<section><h2>�garens testportal</h2><p class="muted">Endast syntetiska bokningar. Kontrollera Airbnb f�re godk�nnande.</p><button id="refresh" class="secondary">Uppdatera f�rfr�gningar</button><div id="requests"></div><div class="notice" id="audit">Ingen kortreservation har dragits.</div></section>
+<section><h2>Ägarens testportal</h2><p class="muted">Endast syntetiska bokningar. Kontrollera Airbnb före godkännande.</p><button id="refresh" class="secondary">Uppdatera förfrågningar</button><div id="requests"></div><div class="notice" id="audit">Ingen kortreservation har dragits.</div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id),form=$('guest'),money=n=>new Intl.NumberFormat('sv-SE',{style:'currency',currency:'SEK'}).format(n/100);
@@ -48,18 +48,18 @@ function values(){const d=Object.fromEntries(new FormData(form));return {...d,ad
 function selection(){const {arrival,departure,adults,children}=values();return {arrival,departure,adults,children}}
 function status(s){$('guestStatus').textContent=s}
 function row(parent,a,b,cls=''){const e=document.createElement('div');e.className='row '+cls;const l=document.createElement('span'),r=document.createElement('strong');l.textContent=a;r.textContent=b;e.append(l,r);parent.append(e)}
-$('quote').onclick=async()=>{try{q=await post('/quote',selection());const p=$('price');p.replaceChildren();row(p,'Boende',money(q.accommodation));row(p,'St�dning och s�ngkl�der',money(q.cleaning+q.linen));row(p,'Totalt',money(q.total),'total');row(p,'Handpenning 25 %',money(q.deposit));row(p,'Resterande 75 %',money(q.balance));p.hidden=false;$('details').hidden=false;status('')}catch(e){status(e.message);q=null;$('details').hidden=true}};
+$('quote').onclick=async()=>{try{q=await post('/quote',selection());const p=$('price');p.replaceChildren();row(p,'Boende',money(q.accommodation));row(p,'Städning och sängkläder',money(q.cleaning+q.linen));row(p,'Totalt',money(q.total),'total');row(p,'Handpenning 25 %',money(q.deposit));row(p,'Resterande 75 %',money(q.balance));p.hidden=false;$('details').hidden=false;status('')}catch(e){status(e.message);q=null;$('details').hidden=true}};
 for(const name of ['arrival','departure','adults','children'])form.elements[name].onchange=()=>{q=null;$('details').hidden=true;$('price').hidden=true};
-form.onsubmit=async e=>{e.preventDefault();if(!q)return;try{const r=await post('/start',{...values(),expectedTotal:q.total,expectedDeposit:q.deposit,termsVersion:q.termsVersion});session=new URL(r.url,location.origin).searchParams.get('session');$('checkout').hidden=false;status('Forts�tt till simulerad betalningsreservation.');$('authorize').focus();await refresh()}catch(e){status(e.message)}};
-$('authorize').onclick=async()=>{try{await post('/mock/authorize',{session});$('checkout').hidden=true;status('F�rfr�gan mottagen. Handpenningen �r endast reserverad. V�rden svarar inom 24 timmar.');await refresh()}catch(e){status(e.message)}};
-$('question').onclick=e=>{e.preventDefault();status('Den befintliga fr�gefunktionen l�mnas of�r�ndrad p� skarpa hemsidan.')};
+form.onsubmit=async e=>{e.preventDefault();if(!q)return;try{const r=await post('/start',{...values(),expectedTotal:q.total,expectedDeposit:q.deposit,termsVersion:q.termsVersion});session=new URL(r.url,location.origin).searchParams.get('session');$('checkout').hidden=false;status('Fortsätt till simulerad betalningsreservation.');$('authorize').focus();await refresh()}catch(e){status(e.message)}};
+$('authorize').onclick=async()=>{try{await post('/mock/authorize',{session});$('checkout').hidden=true;status('Förfrågan mottagen. Handpenningen är endast reserverad. Värden svarar inom 24 timmar.');await refresh()}catch(e){status(e.message)}};
+$('question').onclick=e=>{e.preventDefault();status('Den befintliga frågefunktionen lämnas oförändrad på skarpa hemsidan.')};
 async function refresh(){const list=await post('/owner/requests',{},true),target=$('requests');target.replaceChildren();for(const b of list){
-const card=document.createElement('article');card.className='card';const h=document.createElement('strong');h.textContent=b.guest.name+' � '+b.arrival+' - '+b.departure;card.append(h);
-const labels={creating_checkout:'Skapar betalningssida',checkout_open:'Inv�ntar kortreservation',pending_review:'Inv�ntar ditt godk�nnande',confirming:'Bearbetas',confirmed:'Bekr�ftad',rejected:'Nekad',expired:'Utg�ngen'};
+const card=document.createElement('article');card.className='card';const h=document.createElement('strong');h.textContent=b.guest.name+' · '+b.arrival+' – '+b.departure;card.append(h);
+const labels={creating_checkout:'Skapar betalningssida',checkout_open:'Inväntar kortreservation',pending_review:'Inväntar ditt godkännande',confirming:'Bearbetas',confirmed:'Bekräftad',rejected:'Nekad',expired:'Utgången'};
 row(card,labels[b.status]||b.status,money(b.deposit));row(card,'Totalpris',money(b.total));
-if(b.status==='pending_review'){const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';l.append(check,'Jag har kontrollerat Airbnb');card.append(l);const yes=document.createElement('button'),no=document.createElement('button');yes.textContent='Godk�nn och debitera';no.textContent='Neka';no.className='danger';yes.disabled=true;check.onchange=()=>yes.disabled=!check.checked;yes.onclick=async()=>{yes.disabled=true;try{await post('/owner/approve',{id:b.id,airbnbChecked:check.checked},true);await refresh()}catch(e){status(e.message);await refresh()}};no.onclick=async()=>{try{await post('/owner/decline',{id:b.id},true);await refresh()}catch(e){status(e.message)}};card.append(yes,no)}
-if(b.paymentSchedule)for(const p of b.paymentSchedule){const label=p.paid?'Betald handpenning':p.dueDate?'F�rfaller '+p.dueDate:'Inom 48 h, f�re incheckning';row(card,label,money(p.amount))}
-target.append(card)}const a=await post('/mock/audit');$('audit').textContent='Simulerade debiteringar: '+a.captures+' � Frisl�ppta reservationer: '+a.cancels+' � Meddelanden i testk�: '+a.outbox.length}
+if(b.status==='pending_review'){const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';l.append(check,'Jag har kontrollerat Airbnb');card.append(l);const yes=document.createElement('button'),no=document.createElement('button');yes.textContent='Godkänn och debitera';no.textContent='Neka';no.className='danger';yes.disabled=true;check.onchange=()=>yes.disabled=!check.checked;yes.onclick=async()=>{yes.disabled=true;try{await post('/owner/approve',{id:b.id,airbnbChecked:check.checked},true);await refresh()}catch(e){status(e.message);await refresh()}};no.onclick=async()=>{try{await post('/owner/decline',{id:b.id},true);await refresh()}catch(e){status(e.message)}};card.append(yes,no)}
+if(b.paymentSchedule)for(const p of b.paymentSchedule){const label=p.paid?'Betald handpenning':p.dueDate?'Förfaller '+p.dueDate:'Inom 48 h, före incheckning';row(card,label,money(p.amount))}
+target.append(card)}const a=await post('/mock/audit');$('audit').textContent='Simulerade debiteringar: '+a.captures+' · Frisläppta reservationer: '+a.cancels+' · Meddelanden i testkö: '+a.outbox.length}
 $('refresh').onclick=refresh;refresh().catch(e=>status(e.message));
 </script>
 </body>

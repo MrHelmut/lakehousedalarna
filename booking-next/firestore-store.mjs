@@ -31,7 +31,7 @@ export class FirestoreStageStore {
         transaction.set(db.doc('bookings/'+mirrorId),{source:'direct-portal',status,arrival:r.arrival,
           departure:r.departure,guestName:status==='confirmed'?r.guest.name:'',guests:String(r.guests),
           noteLanguage:['sv','en','de'].includes(r.guest.language)?r.guest.language:'en',
-          address:'TEST - not a real cleaning assignment',updatedAt:this.serverTimestamp(),updatedBy:'booking-test-backend'},{merge:true});
+          address:'TEST — not a real cleaning assignment',updatedAt:this.serverTimestamp(),updatedBy:'booking-test-backend'},{merge:true});
       }
       for(const [key,event] of notifications)transaction.create(db.doc('bookingNextOutbox/'+key),{...event,createdAt:this.serverTimestamp(),status:'queued'});
       if(changes.size)transaction.set(lock,{revision:(lockSnap.exists?lockSnap.data().revision:0)+1});

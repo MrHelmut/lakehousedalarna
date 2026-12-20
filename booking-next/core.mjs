@@ -19,7 +19,7 @@ export function quote(input, pricing, now = Date.now()) {
   const {arrival, departure, adults, children} = input;
   const today = stockholmDate(now);
   if (!validDate(arrival) || !validDate(departure) || arrival < today || arrival >= departure) fail('dates','Invalid dates');
-  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults+children > 6) fail('guests','1-6 guests including at least one adult');
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults+children > 6) fail('guests','1–6 guests including at least one adult');
   const guests=adults+children, nights=(Date.parse(departure)-Date.parse(arrival))/dayMs;
   const min = (arrival >= '2027-02-21' && arrival <= '2027-02-27') || (arrival >= '2027-03-04' && arrival <= '2027-03-06') ? 3 : 2;
   if (nights < min || nights > 366) fail('dates','Minimum stay or maximum range not satisfied');

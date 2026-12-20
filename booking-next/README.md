@@ -1,4 +1,4 @@
-# Lake House Dalarna - isolated direct booking pilot
+# Lake House Dalarna — isolated direct booking pilot
 
 **NOT FOR PRODUCTION.** This folder is a standalone candidate for the next booking flow. No live website files, Stripe state, actual guests, calendars, cleaning jobs or emails have been changed. A synthetic preview runs only on localhost.
 

@@ -26,7 +26,7 @@ export class StripeSandbox {
       mode:'payment','payment_method_types[0]':'card',
       'line_items[0][price_data][currency]':'sek',
       'line_items[0][price_data][unit_amount]':String(r.deposit),
-      'line_items[0][price_data][product_data][name]':'Lake House Dalarna - booking deposit (25%)',
+      'line_items[0][price_data][product_data][name]':'Lake House Dalarna — booking deposit (25%)',
       'line_items[0][quantity]':'1',
       'payment_intent_data[capture_method]':'manual',
       'payment_intent_data[metadata][booking_id]':r.id,
