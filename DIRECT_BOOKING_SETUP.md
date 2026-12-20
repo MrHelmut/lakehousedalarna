@@ -1,43 +1,17 @@
-# Direct booking setup
+# Direct booking setup — Stripe payment links
+- Guest sends a non-binding booking request. No payment or immediate reservation on the site.
+- Owner reviews availability, guest details, agreed total and written booking terms.
+- Owner enters the agreed SEK total and amount already received in admin.html. Do not rely on outdated estimated calendar prices.
+- Choose full, deposit, instalment or final payment. Create a one-time, fixed-amount link in Stripe **Lakehousedalarna** ONLY. Verify the account, chosen mode, amount, currency, quantity and limit of one completed payment.
+- Send that individual verified live link to the approved guest, not a public generic pay button. Test mode links never go to real guests.
+- Verify payment in Stripe and handle calendar/confirmation in accordance with the written terms. A link is not proof of payment.
 
-## Current version
+## Activation and safe operation
+- Lake House Dalarna branding saved, correct logo verified in checkout preview. Stripe payment and refund receipts enabled.
+- Lakehousedalarna: account activated, payments and payouts active, Nordea SEK selected. Do not change the separate Ferienhausliebe account.
+- A 4,000 SEK sandbox card payment succeeded. Live card methods are enabled; Apple Pay is offered when available. Do not promise Klarna or PayPal before eligibility and activation are verified.
+- Verify the amount, guest and currency, and check current availability before sharing the individual link. Set a payment deadline and deactivate an unused link if the offer expires.
+- No Stripe keys or guest data may be committed. The static helper does not create payments, transmit data or store bookings; do not use it as an authentication or payment system.
 
-The site still uses a safe manual flow:
-
-1. Guest sends a direct booking request from `booking.html`.
-2. Alexander reviews the guest, dates, price and availability.
-3. Alexander opens `admin.html`.
-4. The helper calculates rent, cleaning fee and total amount.
-5. The helper creates copy-ready text for Stripe Payment Links and a guest reply.
-6. Alexander creates the payment link manually in Stripe.
-7. Booking is confirmed only after payment and a written confirmation.
-
-No Stripe secret key is stored in the website.
-
-## Important security note
-
-GitHub Pages is static and public. It must not contain:
-
-- Stripe secret keys
-- passwords
-- private guest data
-- automatic payment creation code
-
-The current `admin.html` page is only a public, unlinked helper. It does not create payments or store data.
-
-## Later version
-
-For automatic Stripe payment links, add a small backend/serverless function with:
-
-- `STRIPE_SECRET_KEY` stored as a secret in the hosting provider
-- a protected owner/admin page
-- a `create-checkout-session` or `create-payment-link` endpoint
-- Stripe webhook handling for successful payment
-- booking status storage
-- calendar blocking after payment or manual approval
-
-Recommended path:
-
-1. Keep manual Stripe Payment Links first.
-2. Add a protected backend when the manual process works.
-3. Add automatic calendar blocking last.
+## Later
+If automatic individual links are needed, use an authenticated owner portal and backend, secret storage, signed Stripe webhooks, idempotency, exact agreed amount/booking IDs, and a reliable booking-state store. Keep manual approval.
