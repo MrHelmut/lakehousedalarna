@@ -12,6 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>[data-admin-partial-field][hidden]{display:none!important}.admin-actions button:disabled{opacity:.5;cursor:not-allowed}</style>
 </head>
 
 <body class="admin-page">
@@ -22,16 +23,16 @@
 <p class="section-tag">ÄGARVERKTYG</p>
 <h1>Direktbokningshjälp</h1>
 <p>
-Förbered ett godkännande, räkna fram belopp och skapa texten du kan använda när du gör en Stripe-betalningslänk manuellt.
+Förbered en individuell Stripe-betalningslänk för en godkänd bokningsförfrågan. Använd alltid det totalpris och de betalningsvillkor du faktiskt kommit överens om med gästen.
 </p>
 <p class="admin-warning">
-Ingen betalning skapas här. Lägg aldrig Stripe secret key eller lösenord i hemsidans filer.
+Ingen betalning skapas här. Verktyget sparar inte uppgifterna. Kontrollera alltid att rätt konto (Lakehousedalarna, inte ferienhausliebe.de) och rätt läge är valt i Stripe. Lägg aldrig Stripe-nycklar eller lösenord i hemsidans filer.
 </p>
 </section>
 
 <section class="admin-layout">
 
-<form class="admin-panel" data-admin-form>
+<div class="admin-panel" data-admin-form>
 <h2>Bokningsunderlag</h2>
 
 <div class="admin-grid">
@@ -59,8 +60,8 @@ Antal gäster
 </label>
 
 <label>
-Städavgift
-<input type="number" name="cleaning" data-admin-cleaning value="850" min="0" step="50">
+Överenskommet totalpris (SEK, inklusive eventuella avgifter)
+<input type="number" name="agreed_total" data-admin-total-input min="1" step="1" required placeholder="Totalpris">
 </label>
 
 <label>
@@ -69,8 +70,25 @@ Gästens namn
 </label>
 
 <label>
-Gästens e-post
-<input type="email" name="guest_email" data-admin-guest-email placeholder="namn@example.com">
+Redan betalt (SEK, alla betalningssätt)
+<input type="number" name="already_paid" data-admin-paid value="0" min="0" step="1" required>
+</label>
+<label>
+Betalningstyp
+<select name="payment_type" data-admin-kind>
+<option value="full">Hela beloppet</option>
+<option value="deposit">Handpenning</option>
+<option value="installment">Delbetalning</option>
+<option value="final">Slutbetalning</option>
+</select>
+</label>
+<label data-admin-partial-field hidden>
+Belopp för denna betalning (SEK)
+<input type="number" name="partial" data-admin-partial min="1" step="1" placeholder="Överenskommet delbelopp">
+</label>
+<label>
+Språk för gästmeddelandet
+<select data-admin-language><option value="en">English</option><option value="sv">Svenska</option></select>
 </label>
 </div>
 
@@ -78,22 +96,23 @@ Gästens e-post
 Kommentar
 <textarea name="owner_note" data-admin-note rows="4" placeholder="Exempel: betalning inom 48 timmar, särskild överenskommelse, rabatt eller extra information."></textarea>
 </label>
-</form>
+</div>
 
 <aside class="admin-summary">
 <p class="section-tag">BETALNINGSUNDERLAG</p>
 <h2 data-admin-total>Välj datum</h2>
 <div class="price-lines">
 <div><span>Nätter</span><strong data-admin-nights>-</strong></div>
-<div><span>Hyra</span><strong data-admin-rent>-</strong></div>
-<div><span>Städning</span><strong data-admin-cleaning-line>-</strong></div>
+<div><span>Överenskommet totalpris</span><strong data-admin-agreed>-</strong></div>
+<div><span>Redan betalt</span><strong data-admin-paid-line>-</strong></div>
+<div><span>Återstår efter denna betalning</span><strong data-admin-balance>-</strong></div>
 <div><span>Att ta betalt</span><strong data-admin-payment>-</strong></div>
 </div>
 
 <div class="admin-actions">
 <button type="button" class="primary-btn" data-copy-stripe>Kopiera Stripe-underlag</button>
 <button type="button" class="secondary-btn admin-secondary" data-copy-email>Kopiera svar till gäst</button>
-<a class="secondary-detail-link" href="https://dashboard.stripe.com/payment-links" target="_blank" rel="noopener">Öppna Stripe Payment Links</a>
+<a class="secondary-detail-link" href="https://dashboard.stripe.com/payment-links" target="_blank" rel="noopener">Öppna Stripe · välj Lakehousedalarna</a>
 </div>
 <p class="request-help" data-admin-help>Fyll i bokningen för att skapa underlaget.</p>
 </aside>
@@ -113,7 +132,7 @@ Kommentar
 
 </main>
 
-<script src="admin.js?v=20260907b"></script>
+<script src="admin.js?v=20261220-stripe"></script>
 
 </body>
 
