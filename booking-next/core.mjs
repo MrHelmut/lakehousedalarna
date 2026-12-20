@@ -9,6 +9,16 @@ const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   Number.isFinite(Date.parse(s+'T00:00:00Z')) && new Date(s+'T00:00:00Z').toISOString().slice(0,10) === s;
 const dateKey = n => new Date(n).toISOString().slice(0,10);
 const stockholmDate = n => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(n));
+// Midnight in the property's local timezone. The fixed day boundary makes
+// short-notice deadlines explicit, rather than displaying 48h past arrival.
+function stockholmDayStart(key){
+  if(!validDate(key))fail('dates','Invalid local date');
+  const utc=Date.parse(key+'T00:00:00Z');
+  const offset=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Stockholm',timeZoneName:'shortOffset'}).formatToParts(new Date(utc)).find(p=>p.type==='timeZoneName')?.value;
+  const m=/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(offset||'');
+  if(!m)fail('dates','Could not verify local timezone');
+  return utc-(m[1]==='+'?1:-1)*(Number(m[2])*60+Number(m[3]||0))*60000;
+}
 const overlaps = (a,b) => a.arrival < b.departure && a.departure > b.arrival;
 const active = s => !['rejected','expired','cancelled'].includes(s);
 const required = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max;
@@ -19,7 +29,7 @@ export function quote(input, pricing, now = Date.now()) {
   const {arrival, departure, adults, children} = input;
   const today = stockholmDate(now);
   if (!validDate(arrival) || !validDate(departure) || arrival < today || arrival >= departure) fail('dates','Invalid dates');
-  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults+children > 6) fail('guests','1–6 guests including at least one adult');
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults+children > 6) fail('guests','1-6 guests including at least one adult');
   const guests=adults+children, nights=(Date.parse(departure)-Date.parse(arrival))/dayMs;
   const min = (arrival >= '2027-02-21' && arrival <= '2027-02-27') || (arrival >= '2027-03-04' && arrival <= '2027-03-06') ? 3 : 2;
   if (nights < min || nights > 366) fail('dates','Minimum stay or maximum range not satisfied');
@@ -47,9 +57,10 @@ export function quote(input, pricing, now = Date.now()) {
 export function paymentSchedule(q,confirmedAt) {
   const today=stockholmDate(confirmedAt),d90=dateKey(Date.parse(q.arrival)-90*dayMs),d30=dateKey(Date.parse(q.arrival)-30*dayMs);
   const paid={kind:'deposit',amount:q.deposit,paid:true,paidAt:confirmedAt};
-  if(today>=d30)return [paid,{kind:'remaining',amount:q.balance,paid:false,dueAt:confirmedAt+48*3600000,beforeCheckin:true}];
+  if(today>=d30)return [paid,{kind:'remaining',amount:q.balance,paid:false,
+    dueAt:Math.min(confirmedAt+48*3600000,Math.max(confirmedAt,stockholmDayStart(q.arrival))),beforeCheckin:true}];
   const next={kind:'installment',amount:q.deposit,paid:false};
-  if(today>=d90){next.dueAt=confirmedAt+48*3600000;next.noLaterThanDate=d30;}
+  if(today>=d90){next.dueAt=Math.min(confirmedAt+48*3600000,stockholmDayStart(d30));next.noLaterThanDate=d30;}
   else next.dueDate=d90;
   return [paid,next,{kind:'final',amount:q.balance-q.deposit,paid:false,dueDate:d30}];
 }
@@ -81,6 +92,9 @@ export class BookingFlow {
   }
   async quote(input) {
     const q=quote(input,this.pricing,this.now());
+    // Same-day arrivals and a checkout that would cross the arrival date use
+    // the unchanged ordinary enquiry route. No new authorization is opened.
+    if(stockholmDayStart(q.arrival)-this.now()<=35*60000)fail('dates','Arrival too soon for card reservation; use an ordinary enquiry');
     assertCalendar(q,await this.calendar(),this.now());
     await this.store.transaction(tx=>this.assertFree(tx,q));
     return {...q,termsVersion:this.termsVersion};
@@ -121,7 +135,7 @@ export class BookingFlow {
       if(current.status==='pending_review'||current.status==='confirmed')return current.status;
       if(current.status!=='checkout_open')fail('state','Not awaiting checkout');
       const authorizedAt=Math.min(this.now(),p.authorizedAt??this.now());
-      const expiresAt=Math.min(authorizedAt+deadlineMs,p.captureBefore-60000);
+      const expiresAt=Math.min(authorizedAt+deadlineMs,p.captureBefore-60000,stockholmDayStart(current.arrival));
       if(expiresAt<=this.now())fail('payment','Authorization too short');
       tx.save({...current,paymentId:p.id,status:'pending_review',authorizedAt,expiresAt});
       tx.notify(id,'owner_review');
@@ -220,3 +234,4 @@ export class MemoryStore {
     const p=this.tail.then(work,work);this.tail=p.catch(()=>{});return p;
   }
 }
+
