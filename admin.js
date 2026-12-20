@@ -1,251 +1,162 @@
-const adminForm = document.querySelector("[data-admin-form]");
-const checkInInput = document.querySelector("[data-admin-check-in]");
-const checkOutInput = document.querySelector("[data-admin-check-out]");
-const guestsInput = document.querySelector("[data-admin-guests]");
-const cleaningInput = document.querySelector("[data-admin-cleaning]");
-const guestNameInput = document.querySelector("[data-admin-guest-name]");
-const guestEmailInput = document.querySelector("[data-admin-guest-email]");
-const noteInput = document.querySelector("[data-admin-note]");
-const totalOutput = document.querySelector("[data-admin-total]");
-const nightsOutput = document.querySelector("[data-admin-nights]");
-const rentOutput = document.querySelector("[data-admin-rent]");
-const cleaningOutput = document.querySelector("[data-admin-cleaning-line]");
-const paymentOutput = document.querySelector("[data-admin-payment]");
-const stripeOutput = document.querySelector("[data-stripe-output]");
-const emailOutput = document.querySelector("[data-email-output]");
-const helpOutput = document.querySelector("[data-admin-help]");
-const copyStripeButton = document.querySelector("[data-copy-stripe]");
-const copyEmailButton = document.querySelector("[data-copy-email]");
+/* Local, stateless preparation only. No Stripe API calls or payment creation. */
+const select = (name) => document.querySelector(name);
+const adminForm = select("[data-admin-form]");
+const checkInInput = select("[data-admin-check-in]");
+const checkOutInput = select("[data-admin-check-out]");
+const guestsInput = select("[data-admin-guests]");
+const totalInput = select("[data-admin-total-input]");
+const paidInput = select("[data-admin-paid]");
+const kindInput = select("[data-admin-kind]");
+const partialInput = select("[data-admin-partial]");
+const partialField = select("[data-admin-partial-field]");
+const languageInput = select("[data-admin-language]");
+const nameInput = select("[data-admin-guest-name]");
+const noteInput = select("[data-admin-note]");
+const totalOutput = select("[data-admin-total]");
+const nightsOutput = select("[data-admin-nights]");
+const agreedOutput = select("[data-admin-agreed]");
+const paidOutput = select("[data-admin-paid-line]");
+const paymentOutput = select("[data-admin-payment]");
+const balanceOutput = select("[data-admin-balance]");
+const stripeOutput = select("[data-stripe-output]");
+const emailOutput = select("[data-email-output]");
+const helpOutput = select("[data-admin-help]");
+const copyStripeButton = select("[data-copy-stripe]");
+const copyEmailButton = select("[data-copy-email]");
 
-const pricing = {
-    currency: "SEK",
-    regularWeeknight: 2400,
-    regularWeekend: 3000,
-    midSeasonWeeknight: 2600,
-    midSeasonWeekend: 3000,
-    highSeasonBase: 3200,
-    extraGuestNightly: 200,
+const formatSek = (amount) => new Intl.NumberFormat("sv-SE", {
+    style: "currency", currency: "SEK", maximumFractionDigits: 0,
+}).format(amount);
+const wholeNumber = (value) => value !== "" && Number.isSafeInteger(Number(value));
+const kinds = {
+    full: { sv: "Hela beloppet", en: "Full payment" },
+    deposit: { sv: "Handpenning", en: "Booking deposit" },
+    installment: { sv: "Delbetalning", en: "Instalment" },
+    final: { sv: "Slutbetalning", en: "Final payment" },
 };
 
-function parseDateKey(key) {
-    const [year, month, day] = key.split("-").map(Number);
-    return new Date(year, month - 1, day);
-}
-
-function addDays(date, days) {
-    const next = new Date(date);
-    next.setDate(next.getDate() + days);
-    return next;
-}
-
-function nightsBetween(checkIn, checkOut) {
-    if (!checkIn || !checkOut) {
-        return null;
+function paymentPlan(total, paid, kind, partial) {
+    if (!wholeNumber(total) || Number(total) <= 0 ||
+        !wholeNumber(paid) || Number(paid) < 0 ||
+        Number(paid) >= Number(total) || !kinds[kind]) return null;
+    total = Number(total);
+    paid = Number(paid);
+    const remaining = total - paid;
+    let amount;
+    if (kind === "full") {
+        if (paid !== 0) return null;
+        amount = total;
+    } else if (kind === "final") {
+        if (paid === 0) return null;
+        amount = remaining;
+    } else {
+        if (!wholeNumber(partial) || Number(partial) <= 0 ||
+            Number(partial) >= remaining) return null;
+        if (kind === "deposit" && paid !== 0) return null;
+        if (kind === "installment" && paid === 0) return null;
+        amount = Number(partial);
     }
-
-    const start = new Date(`${checkIn}T12:00:00`);
-    const end = new Date(`${checkOut}T12:00:00`);
-    const nights = Math.round((end - start) / 86400000);
-    return nights > 0 ? nights : null;
+    return { total, paid, amount, balance: remaining - amount };
 }
 
-function formatSek(amount) {
-    return new Intl.NumberFormat("sv-SE", {
-        style: "currency",
-        currency: pricing.currency,
-        maximumFractionDigits: 0,
-    }).format(amount);
-}
-
-function isBetweenMonthDay(date, startMonth, startDay, endMonth, endDay) {
-    const target = new Date(date);
-    target.setHours(0, 0, 0, 0);
-
-    const year = target.getFullYear();
-    let startYear = year;
-    let endYear = year;
-
-    if (endMonth < startMonth) {
-        if (target.getMonth() + 1 <= endMonth) {
-            startYear = year - 1;
-        } else {
-            endYear = year + 1;
-        }
-    }
-
-    const start = new Date(startYear, startMonth - 1, startDay);
-    const end = new Date(endYear, endMonth - 1, endDay);
-    return target >= start && target <= end;
-}
-
-function getHighSeasonLabel(date) {
-    const day = new Date(date);
-    if (isBetweenMonthDay(day, 6, 15, 8, 20)) return "Summer high season";
-    if (isBetweenMonthDay(day, 12, 21, 1, 3)) return "Christmas & New Year";
-    if (isBetweenMonthDay(day, 2, 1, 2, 7)) return "Swedish winter holidays";
-
-    const skiWorldsStart = new Date(2027, 1, 24);
-    const skiWorldsEnd = new Date(2027, 2, 7, 23, 59, 59);
-    if (day >= skiWorldsStart && day <= skiWorldsEnd) return "FIS Nordic World Ski Championships";
-    return "";
-}
-
-function getMidSeasonLabel(date) {
-    const day = new Date(date);
-    if (isBetweenMonthDay(day, 4, 1, 6, 14)) return "Spring shoulder season";
-    if (isBetweenMonthDay(day, 8, 21, 10, 31)) return "Autumn shoulder season";
-    if (isBetweenMonthDay(day, 12, 1, 12, 20)) return "Early December";
-    return "";
-}
-
-function isWeekendNight(date) {
-    const day = date.getDay();
-    return day === 5 || day === 6;
-}
-
-function getNightPrice(date, guests) {
-    const highSeasonLabel = getHighSeasonLabel(date);
-    const midSeasonLabel = getMidSeasonLabel(date);
-    const guestCount = Number(guests) || 0;
-
-    if (highSeasonLabel) {
-        return {
-            amount: pricing.highSeasonBase + (guestCount * pricing.extraGuestNightly),
-            label: highSeasonLabel,
-        };
-    }
-
-    if (midSeasonLabel) {
-        const baseAmount = isWeekendNight(date) ? pricing.midSeasonWeekend : pricing.midSeasonWeeknight;
-        return {
-            amount: baseAmount + (guestCount * pricing.extraGuestNightly),
-            label: midSeasonLabel,
-        };
-    }
-
-    if (isWeekendNight(date)) {
-        return {
-            amount: pricing.regularWeekend + (guestCount * pricing.extraGuestNightly),
-            label: "Weekend",
-        };
-    }
-
-    return {
-        amount: pricing.regularWeeknight + (guestCount * pricing.extraGuestNightly),
-        label: "Regular season",
-    };
-}
-
-function getStayEstimate(checkIn, checkOut, guests) {
-    const nights = nightsBetween(checkIn, checkOut);
-    if (!nights || !guests) {
-        return null;
-    }
-
-    let day = parseDateKey(checkIn);
-    const end = parseDateKey(checkOut);
-    const labels = new Set();
-    let rent = 0;
-
-    while (day < end) {
-        const price = getNightPrice(day, guests);
-        rent += price.amount;
-        labels.add(price.label);
-        day = addDays(day, 1);
-    }
-
-    return {
-        nights,
-        rent,
-        average: Math.round(rent / nights),
-        labels: Array.from(labels),
-    };
-}
-
-function getGuestLabel(guests) {
-    const count = Number(guests);
-    if (!count) return "-";
-    return count === 1 ? "1 gäst" : `${count} gäster`;
+function validNights(checkIn, checkOut) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut)) return null;
+    const nights = (Date.parse(checkOut + "T00:00:00Z") - Date.parse(checkIn + "T00:00:00Z")) / 86400000;
+    return Number.isInteger(nights) && nights > 0 ? nights : null;
 }
 
 function buildOutputs() {
-    const checkIn = checkInInput.value;
-    const checkOut = checkOutInput.value;
-    const guests = guestsInput.value;
-    const cleaning = Number(cleaningInput.value) || 0;
-    const guestName = guestNameInput.value.trim() || "gästen";
-    const guestEmail = guestEmailInput.value.trim() || "";
-    const note = noteInput.value.trim();
-    const estimate = getStayEstimate(checkIn, checkOut, guests);
-
-    if (!estimate) {
-        totalOutput.textContent = "Välj datum";
-        nightsOutput.textContent = "-";
-        rentOutput.textContent = "-";
-        cleaningOutput.textContent = formatSek(cleaning);
-        paymentOutput.textContent = "-";
-        stripeOutput.textContent = "Fyll i datum och antal gäster.";
-        emailOutput.textContent = "Fyll i datum och antal gäster.";
-        helpOutput.textContent = "Fyll i bokningen för att skapa underlaget.";
+    const kind = kindInput.value;
+    const isPartial = kind === "deposit" || kind === "installment";
+    partialField.hidden = !isPartial;
+    partialInput.disabled = !isPartial;
+    const nights = validNights(checkInInput.value, checkOutInput.value);
+    const guestCount = Number(guestsInput.value);
+    const plan = paymentPlan(totalInput.value, paidInput.value, kind, partialInput.value);
+    const ready = nights && Number.isInteger(guestCount) && guestCount >= 1 && guestCount <= 6 && plan;
+    copyStripeButton.disabled = copyEmailButton.disabled = !ready;
+    nightsOutput.textContent = nights ? String(nights) : "-";
+    agreedOutput.textContent = wholeNumber(totalInput.value) && Number(totalInput.value) > 0 ? formatSek(Number(totalInput.value)) : "-";
+    paidOutput.textContent = wholeNumber(paidInput.value) && Number(paidInput.value) >= 0 ? formatSek(Number(paidInput.value)) : "-";
+    if (!ready) {
+        totalOutput.textContent = "Kontrollera uppgifterna";
+        paymentOutput.textContent = balanceOutput.textContent = "-";
+        stripeOutput.textContent = emailOutput.textContent = "Fyll i giltiga datum, antal gäster och de överenskomna beloppen.";
+        helpOutput.textContent = "Handpenning: inget tidigare betalt. Delbetalning: beloppet måste understiga resterande saldo. Slutbetalning: hela återstående beloppet.";
         return;
     }
-
-    const total = estimate.rent + cleaning;
-    const period = `${checkIn} till ${checkOut}`;
-    const season = estimate.labels.join(" + ");
-    const guestLine = getGuestLabel(guests);
-
-    totalOutput.textContent = formatSek(total);
-    nightsOutput.textContent = `${estimate.nights} ${estimate.nights === 1 ? "natt" : "nätter"}`;
-    rentOutput.textContent = formatSek(estimate.rent);
-    cleaningOutput.textContent = formatSek(cleaning);
-    paymentOutput.textContent = formatSek(total);
-
+    const period = checkInInput.value + " – " + checkOutInput.value;
+    const title = "Lake House Dalarna – " + kinds[kind].en + " – " + period;
+    const lang = languageInput.value === "sv" ? "sv" : "en";
+    const name = nameInput.value.trim();
+    const note = noteInput.value.trim();
+    const balance = formatSek(plan.balance);
+    const amount = formatSek(plan.amount);
+    totalOutput.textContent = paymentOutput.textContent = amount;
+    balanceOutput.textContent = balance;
     stripeOutput.textContent = [
-        "Stripe Payment Link",
-        "",
-        `Product name: Lake House Dalarna, ${period}`,
-        `Description: ${guestLine}, ${estimate.nights} ${estimate.nights === 1 ? "natt" : "nätter"}. Cleaning included.`,
-        `Amount: ${total} SEK`,
-        `Rental: ${estimate.rent} SEK`,
-        `Cleaning: ${cleaning} SEK`,
-        `Guest email: ${guestEmail || "Add manually"}`,
-        "",
-        "After payment: mark the dates as confirmed and reply to the guest.",
+        "STRIPE – ONLY LAKEHOUSEDALARNA",
+        "Account: Lakehousedalarna (NOT ferienhausliebe.de)",
+        "Product name: " + title,
+        "Description: " + guestCount + " guests, " + nights + " nights. " + kinds[kind].en + ".",
+        "One-time amount: " + plan.amount + " SEK",
+        "Quantity: 1 (not adjustable)",
+        "Limit: one completed payment",
+        "Verify account, amount, currency and live/test mode before sharing.",
+        "Check actual payment in Stripe before marking it received. Follow agreed booking terms.",
     ].join("\n");
-
-    emailOutput.textContent = [
-        `Hej ${guestName},`,
-        "",
-        `Tack för er förfrågan. Vi kan preliminärt erbjuda ${period} för ${guestLine}.`,
-        "",
-        `Pris för boendet: ${formatSek(estimate.rent)}`,
-        `Slutstädning: ${formatSek(cleaning)}`,
-        `Totalt att betala: ${formatSek(total)}`,
-        "",
-        "Om allt ser bra ut skickar vi en säker betalningslänk via Stripe. Bokningen är bekräftad först när betalningen är genomförd och vi har skickat bekräftelsen.",
-        note ? `\n${note}` : "",
-        "",
-        "Vänliga hälsningar,",
-        "Alexander",
-        "Lake House Dalarna",
-    ].filter(Boolean).join("\n");
-
-    helpOutput.textContent = `Underlag klart. Säsong: ${season}. Snittpris: ${formatSek(estimate.average)} per natt.`;
+    if (lang === "sv") {
+        emailOutput.textContent = [
+            name ? "Hej " + name + "!" : "Hej!",
+            "",
+            "Tack för er bokningsförfrågan. Här kommer betalningsunderlaget för den överenskomna vistelsen " + period + " för " + guestCount + " gäster.",
+            "Överenskommet totalpris: " + formatSek(plan.total),
+            "Redan betalt: " + formatSek(plan.paid),
+            kinds[kind].sv + ": " + amount,
+            "Återstår efter denna betalning: " + balance,
+            "",
+            "Säker kortbetalning via Stripe: [KLISTRA IN VERIFIERAD BETALNINGSLÄNK HÄR]",
+            "Bokningen och eventuell återstående betalning följer våra skriftligt överenskomna villkor.",
+            note,
+            "",
+            "Vänliga hälsningar,",
+            "Alexander",
+            "Lake House Dalarna",
+        ].join("\n");
+    } else {
+        emailOutput.textContent = [
+            name ? "Hello " + name + "!" : "Hello!",
+            "",
+            "Thank you for your booking request. Here are the payment details for your agreed stay " + period + " for " + guestCount + " guests.",
+            "Agreed total: " + plan.total + " SEK",
+            "Already paid: " + plan.paid + " SEK",
+            kinds[kind].en + ": " + plan.amount + " SEK",
+            "Remaining after this payment: " + plan.balance + " SEK",
+            "",
+            "Secure card payment via Stripe: [PASTE VERIFIED PAYMENT LINK HERE]",
+            "The booking and any remaining payment follow our agreed written terms.",
+            note,
+            "",
+            "Kind regards,",
+            "Alexander",
+            "Lake House Dalarna",
+        ].join("\n");
+    }
+    helpOutput.textContent = "Kontrollera bokningen och beloppet. Skapa länken i rätt Stripe-konto. Skicka inte en testlänk till gästen.";
 }
 
 async function copyText(text, label) {
     try {
         await navigator.clipboard.writeText(text);
-        helpOutput.textContent = `${label} kopierat.`;
-    } catch (error) {
-        helpOutput.textContent = "Kopiering fungerade inte i webbläsaren. Markera texten och kopiera manuellt.";
+        helpOutput.textContent = label + " kopierat.";
+    } catch {
+        helpOutput.textContent = "Kopiering misslyckades. Markera texten och kopiera manuellt.";
     }
 }
 
+adminForm.addEventListener("submit", (event) => event.preventDefault());
 adminForm.addEventListener("input", buildOutputs);
 adminForm.addEventListener("change", buildOutputs);
-copyStripeButton.addEventListener("click", () => copyText(stripeOutput.textContent, "Stripe-underlag"));
-copyEmailButton.addEventListener("click", () => copyText(emailOutput.textContent, "Svar till gäst"));
-
+copyStripeButton.addEventListener("click", () => { if (!copyStripeButton.disabled) copyText(stripeOutput.textContent, "Stripe-underlag"); });
+copyEmailButton.addEventListener("click", () => { if (!copyEmailButton.disabled) copyText(emailOutput.textContent, "Gästmeddelande"); });
 buildOutputs();
