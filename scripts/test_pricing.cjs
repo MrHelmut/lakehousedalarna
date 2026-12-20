@@ -74,7 +74,7 @@ assert.equal(stay('2026-09-28','2026-09-28',2),null);
 assert.equal(stay('2026-10-01','2026-09-28',2),null);
 run('updateSummary(); renderCalendar();');
 nodes.get('[data-check-in]').value='2026-09-28';nodes.get('[data-check-out]').value='2026-10-01';nodes.get('[data-guests]').value='2';
-run('updateSummary();');assert.match(nodes.get('[data-price-estimate]').textContent,/11,467/);
+run('updateSummary();');assert.equal(nodes.get('[data-price-estimate]').hidden,true);assert.match(nodes.get('[data-total-amount]').textContent,/11,467/);
 run("bookedDates.add('2026-09-29'); updateSummary();");
 assert.equal(nodes.get('[data-price-estimate]').textContent,'Dates unavailable');
 run('bookedDates.clear();');nodes.get('[data-check-in]').value='2028-09-01';nodes.get('[data-check-out]').value='2028-09-05';run('updateSummary();');

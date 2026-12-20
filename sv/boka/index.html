@@ -101,7 +101,6 @@ Totalpriset inkluderar städning (850 kr per vistelse) och sängkläder (150 kr 
 <aside class="price-panel">
 <p class="section-tag">PRISINDIKATION</p>
 <h2 data-price-estimate>Välj datum</h2>
-<div class="euro-estimate" data-euro-estimate data-no-translate hidden aria-live="polite"><p class="euro-amount" data-euro-amount></p><p class="euro-note" data-euro-note></p></div>
 <p data-price-details>
 Välj datum och antal gäster för att se uppskattat totalpris. Slutpris bekräftas innan bokning.
 </p>
@@ -138,6 +137,12 @@ Totalpriset inkluderar städning (850 kr per vistelse) och sängkläder (150 kr 
 <li>Personlig kontakt med din värd</li>
 <li>Varje förfrågan granskas personligen</li>
 </ul>
+<div class="stay-total" data-stay-total data-no-translate hidden role="status" aria-atomic="true">
+    <span data-total-label></span>
+    <strong data-total-amount></strong>
+    <span data-total-share></span>
+</div>
+<div class="euro-estimate" data-euro-estimate data-no-translate hidden aria-live="polite"><p class="euro-amount" data-euro-amount></p><p class="euro-note" data-euro-note></p></div>
 <p class="booking-review-link"><a href="/sv/#reviews">Läs gästrecensioner</a></p>
 <a class="primary-btn" href="#booking-request" data-send-request-link>
 Skicka förfrågan
@@ -192,11 +197,6 @@ Berätta lite om dig/er och vistelsen
 <textarea name="message" rows="6" maxlength="2000" placeholder="Who is travelling, what brings you to Dalarna, and anything helpful for us to know." required></textarea>
 </label>
 
-<div class="stay-total" data-stay-total data-no-translate hidden role="status" aria-atomic="true">
-    <span data-total-label></span>
-    <strong data-total-amount></strong>
-    <span data-total-share></span>
-</div>
 <button class="booking-button request-submit" type="submit">
 Skicka bokningsförfrågan
 </button>
@@ -246,7 +246,7 @@ Skicka din förfrågan direkt till oss. Vi går igenom era planer och svarar per
 <script src="/pricing-data.js?v=calendar-20261220"></script>
 <script src="/booking-config.js?v=20260924-enabled"></script>
 <script src="/euro-estimate.js?v=20261216-fr"></script>
-<script src="/booking.js?v=calendar-20261220"></script>
+<script src="/booking.js?v=panel-20261220"></script>
 
 <script src="/navigation.js?v=20260917-nav-spacing"></script><script src="/seo.js?v=20261216-fr"></script>
 <a class="whatsapp-float" href="https://wa.me/46703021094?text=Hi%21%20I%27m%20interested%20in%20staying%20at%20Solsidan%20Dalarna%20and%20have%20a%20question%20about..." target="_blank" rel="noopener noreferrer" aria-label="Frågor? Chatta med oss på WhatsApp"><svg viewbox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" d="M27 15.5a11.5 11.5 0 0 1-17 10L4 27l1.5-6A11.5 11.5 0 1 1 27 15.5Z"></path><path fill="currentColor" d="M11 9c-1 0-2 2-1 5 1 4 5 7 9 8 3 0 4-2 3-3l-3-2-2 2c-2-1-4-3-5-5l2-1-1-4Z"></path></svg></a>

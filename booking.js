@@ -414,6 +414,7 @@ function showStayTotal(total, guests, nights) {
 }
 
 function updateSummary() {
+    priceEstimate.hidden = false;
     document.querySelector("[data-stay-total]").hidden = true;
     window.lakeHouseEuro?.render(null, currentLanguage());
     validateSelection();
@@ -519,9 +520,9 @@ function updateSummary() {
     showStayTotal(estimate.total, guests, nights);
     window.lakeHouseEuro?.render(estimate.total, currentLanguage());
     summaryStatus.textContent = tr("Looks available");
-    priceEstimate.textContent = tr("{total} estimated", { total: formatSek(estimate.total) });
+    priceEstimate.hidden = true;
     priceDetails.textContent = tr("Accommodation averages {average} per night for {nights}, including {guests}. Cleaning and bed linen are included in the total below.", {
-        average: formatSek(estimate.average),
+        average: formatSek(Math.round(estimate.average)),
         nights: nightLabel(nights),
         guests: guestLabel(guests),
     });

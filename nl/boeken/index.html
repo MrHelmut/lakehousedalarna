@@ -101,7 +101,6 @@ De totaalprijs is inclusief schoonmaak (850 SEK per verblijf) en bedlinnen (150 
 <aside class="price-panel">
 <p class="section-tag">PRIJSINDICATIE</p>
 <h2 data-price-estimate>Kies uw data</h2>
-<div class="euro-estimate" data-euro-estimate data-no-translate hidden aria-live="polite"><p class="euro-amount" data-euro-amount></p><p class="euro-note" data-euro-note></p></div>
 <p data-price-details>
 Kies data en gasten voor een geschatte totaalprijs. De definitieve prijs wordt vóór boeking bevestigd.
 </p>
@@ -138,6 +137,12 @@ De totaalprijs is inclusief schoonmaak (850 SEK per verblijf) en bedlinnen (150 
 <li>Persoonlijk contact met uw gastheer</li>
 <li>Elke aanvraag wordt persoonlijk beoordeeld</li>
 </ul>
+<div class="stay-total" data-stay-total data-no-translate hidden role="status" aria-atomic="true">
+    <span data-total-label></span>
+    <strong data-total-amount></strong>
+    <span data-total-share></span>
+</div>
+<div class="euro-estimate" data-euro-estimate data-no-translate hidden aria-live="polite"><p class="euro-amount" data-euro-amount></p><p class="euro-note" data-euro-note></p></div>
 <p class="booking-review-link"><a href="/nl/#reviews">Lees beoordelingen van gasten</a></p>
 <a class="primary-btn" href="#booking-request" data-send-request-link>
 Aanvraag versturen
@@ -192,11 +197,6 @@ Vertel iets over uzelf en uw verblijf
 <textarea name="message" rows="6" maxlength="2000" placeholder="Wie reist er mee, wat brengt u naar Dalarna en wat is verder handig voor ons om te weten?" required></textarea>
 </label>
 
-<div class="stay-total" data-stay-total data-no-translate hidden role="status" aria-atomic="true">
-    <span data-total-label></span>
-    <strong data-total-amount></strong>
-    <span data-total-share></span>
-</div>
 <button class="booking-button request-submit" type="submit">
 Boekingsaanvraag versturen
 </button>
@@ -246,7 +246,7 @@ Stuur uw aanvraag rechtstreeks naar ons. We bekijken uw plannen en antwoorden pe
 <script src="/pricing-data.js?v=calendar-20261220"></script>
 <script src="/booking-config.js?v=20260924-enabled"></script>
 <script src="/euro-estimate.js?v=20261216-fr"></script>
-<script src="/booking.js?v=calendar-20261220"></script>
+<script src="/booking.js?v=panel-20261220"></script>
 
 <script src="/navigation.js?v=20260917-nav-spacing"></script><script src="/seo.js?v=20261216-fr"></script>
 <a class="whatsapp-float" href="https://wa.me/46703021094?text=Hallo%21%20Ik%20ben%20ge%C3%AFnteresseerd%20in%20een%20verblijf%20bij%20Lake%20House%20Dalarna%20en%20heb%20een%20vraag." target="_blank" rel="noopener noreferrer" aria-label="Vragen? Chat met ons via WhatsApp"><svg viewbox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" d="M27 15.5a11.5 11.5 0 0 1-17 10L4 27l1.5-6A11.5 11.5 0 1 1 27 15.5Z"></path><path fill="currentColor" d="M11 9c-1 0-2 2-1 5 1 4 5 7 9 8 3 0 4-2 3-3l-3-2-2 2c-2-1-4-3-5-5l2-1-1-4Z"></path></svg></a>
