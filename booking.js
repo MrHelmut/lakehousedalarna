@@ -285,14 +285,14 @@ function getNightPrice(date, guests = "", stayNights = 0) {
 
 
 const skiCopy = {
- fr:["Escapade au ski en Dalécarlie","15 % de remise supplémentaire sur l’hébergement","Séjournez au moins deux nuits entre le 4 et le 24 janvier 2027, avec un départ au plus tard le 24 janvier. Par exemple, du 7 au 10, du 14 au 17 ou du 21 au 24 janvier. Envoyez votre demande au plus tard le 27 décembre 2026. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
- sv:["Skidweekend i Dalarna","15 % extra rabatt på boendet","Minst två nätter mellan 4 och 24 januari 2027. Utcheckning senast 24 januari. Exempelvis 7–10, 14–17 eller 21–24 januari. Skicka din bokningsförfrågan senast 27 december 2026. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
- en:["Ski getaway in Dalarna","Extra 15% off accommodation","Stay at least two nights between 4 and 24 January 2027. Check out by 24 January. For example, 7–10, 14–17 or 21–24 January. Send your booking request by 27 December 2026. Standard cleaning and linen fees apply.","January discount (15%)"],
- de:["Skiurlaub in Dalarna","15 % zusätzlich auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 4. bis 24. Januar 2027. Abreise spätestens am 24. Januar. Zum Beispiel 7.–10., 14.–17. oder 21.–24. Januar. Anfrage bis 27. Dezember 2026 senden. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
- nl:["Skiweekend in Dalarna","15% extra korting op je verblijf","Minimaal twee nachten tussen 4 en 24 januari 2027. Uitchecken uiterlijk 24 januari. Bijvoorbeeld 7–10, 14–17 of 21–24 januari. Stuur je boekingsaanvraag uiterlijk 27 december 2026. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
+ fr:["Escapade au ski en Dalécarlie","15 % de remise supplémentaire sur l’hébergement","Séjournez au moins deux nuits entre le 4 et le 24 janvier 2027, avec un départ au plus tard le 24 janvier. Par exemple, du 7 au 10, du 14 au 17 ou du 21 au 24 janvier. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
+ sv:["Skidweekend i Dalarna","15 % extra rabatt på boendet","Minst två nätter mellan 4 och 24 januari 2027. Utcheckning senast 24 januari. Exempelvis 7–10, 14–17 eller 21–24 januari. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
+ en:["Ski getaway in Dalarna","Extra 15% off accommodation","Stay at least two nights between 4 and 24 January 2027. Check out by 24 January. For example, 7–10, 14–17 or 21–24 January. Standard cleaning and linen fees apply.","January discount (15%)"],
+ de:["Skiurlaub in Dalarna","15 % zusätzlich auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 4. bis 24. Januar 2027. Abreise spätestens am 24. Januar. Zum Beispiel 7.–10., 14.–17. oder 21.–24. Januar. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
+ nl:["Skiweekend in Dalarna","15% extra korting op je verblijf","Minimaal twee nachten tussen 4 en 24 januari 2027. Uitchecken uiterlijk 24 januari. Bijvoorbeeld 7–10, 14–17 of 21–24 januari. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
 };
 function skiOpen() {
-    return Date.now() < Date.parse("2026-12-28T00:00:00+01:00");
+    return Date.now() < Date.parse("2027-01-24T00:00:00+01:00");
 }
 function skiNight(key) { return key >= "2027-01-04" && key < "2027-01-24"; }
 function skiRate(cents) { return Math.round(cents * 15 / 100); }
