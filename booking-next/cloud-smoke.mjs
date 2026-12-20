@@ -17,7 +17,7 @@ assertStageTarget(process.env.GOOGLE_CLOUD_PROJECT,process.env.BOOKING_TEST_DATA
 // Request a short-lived access token as the test-only service account; never print or persist it.
 const accessToken=execFileSync('gcloud',['auth','print-access-token','--impersonate-service-account='+STAGE_RUNTIME,'--quiet'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
 if(!accessToken)throw Error('Missing test token');
-const probe='__booking_next_access_probe__/'+randomUUID();
+const probe='bookingNextAccessProbe/'+randomUUID();
 for(const [database,expected] of [[STAGE_DATABASE,404],['(default)',403]]){
   const response=await fetch('https://firestore.googleapis.com/v1/projects/'+STAGE_PROJECT+'/databases/'+database+'/documents/'+probe,{headers:{Authorization:'Bearer '+accessToken}});
   assert.equal(response.status,expected,'Unexpected permission on '+database+'; stopping without accessing live data');

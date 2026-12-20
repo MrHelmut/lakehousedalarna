@@ -42,3 +42,7 @@ The sandbox code intentionally refuses live Stripe keys and the default Firestor
 `GOOGLE_CLOUD_PROJECT=lake-house-dalarna-cleaning BOOKING_TEST_DATABASE=booking-next-test node cloud-smoke.mjs`
 
 Run only in authorized Cloud Shell with a short-lived impersonation grant on `booking-next-test-runtime`. The script retrieves an access token in memory, first requires HTTP 404 on an intentionally nonexistent test document in the named database and HTTP 403 on a nonexistent document in the default database, then uses the Firestore SDK with that short-lived identity. This creates synthetic confirmed, declined and expired records and tests the actual Firestore transaction/mirror. It intentionally never charges a card or delivers emails. Do not grant the service account default-database access, and do not create persistent service-account keys.
+
+## Actual Stripe test-mode smoke test
+
+Use the isolated `stripe-cloud-smoke.mjs` script with the expected Lake House Stripe account and **only** a test secret entered through a hidden terminal prompt. Never put secrets in chat, the command line, log output or Git. It creates three synthetic hosted Checkout sessions, waits for completion using official Stripe test cards, verifies manual authorization and no money received, then tests capture on approval, cancellation on denial, and cancellation on a simulated 24-hour timeout. It uses a RAM store, sends no email, and intentionally returns to an invalid test-only domain. This is separate from the deployed staging/webhook test.
