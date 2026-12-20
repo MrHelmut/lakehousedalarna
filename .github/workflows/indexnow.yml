@@ -1,0 +1,26 @@
+name: Notify search engines with IndexNow
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.html'
+      - 'sitemap.xml'
+      - 'a5b2d3b33bd941b286965ca465a3bf93.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test public URL selection
+        run: node .github/scripts/indexnow.cjs --self-test
+      - name: Submit only published public pages
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: node .github/scripts/indexnow.cjs
