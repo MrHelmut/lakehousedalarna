@@ -11,6 +11,7 @@ import { FirestoreStageStore } from './firestore-store.mjs';
 import { StripeSandbox } from './stripe-sandbox.mjs';
 import { makeHandler } from './http-api.mjs';
 import { STAGE_DATABASE, STAGE_RUNTIME, assertStageTarget, verifyStageIdentity } from './stage-config.mjs';
+export { bookingPrivatePilot,bookingPrivateWebhook } from './private-pilot-cloud.mjs';
 
 const stripeKey=defineSecret('STRIPE_TEST_KEY'), webhook=defineSecret('STRIPE_TEST_WEBHOOK');
 let instance;

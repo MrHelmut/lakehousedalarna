@@ -6,6 +6,28 @@ export class FirestoreStageStore {
     assertStageFirestore(db,projectId);
     Object.assign(this,{db,serverTimestamp});
   }
+  async claimConfirmation(id){
+    const db=this.db,event=db.doc('bookingNextOutbox/'+id+'-guest_confirmed');
+    return db.runTransaction(async tx=>{
+      const [e,b]=await Promise.all([tx.get(event),tx.get(db.doc('bookingNextRequests/'+id))]);
+      const booking=b.data();
+      if(e.data()?.status!=='queued'||booking?.status!=='confirmed'||booking.paid!==booking.deposit||!booking.guest?.email?.endsWith('@example.invalid')||!/^SYNTHETIC\b/.test(booking.guest?.name||''))return null;
+      tx.update(event,{status:'sending',attemptedAt:this.serverTimestamp()});return booking;
+    });
+  }
+  async finishConfirmation(id,status,messageId){
+    if(!['sent','needs_attention'].includes(status))throw Error('Invalid delivery status');
+    const ref=this.db.doc('bookingNextOutbox/'+id+'-guest_confirmed');
+    await this.db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);if(snap.data()?.status!=='sending')return;
+      tx.update(ref,{status,finishedAt:this.serverTimestamp(),...(status==='sent'?{messageId}:{})});
+    });
+  }
+  async confirmationStatus(id){
+    if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id))throw Error('Invalid booking id');
+    const snap=await this.db.doc('bookingNextOutbox/'+id+'-guest_confirmed').get();
+    return snap.exists?snap.data().status:'not_queued';
+  }
   async transaction(fn) {
     const db=this.db;
     return db.runTransaction(async transaction=>{
