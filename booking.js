@@ -281,17 +281,34 @@ function getNightPrice(date, guests = "", stayNights = 0) {
 
 
 const skiCopy = {
- fr:["Escapade au ski en Dalécarlie","15 % de remise sur l’hébergement","Séjournez au moins deux nuits entre le 4 et le 24 janvier 2027, avec un départ au plus tard le 24 janvier. Par exemple, du 7 au 10, du 14 au 17 ou du 21 au 24 janvier. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
- sv:["Skidweekend i Dalarna","15 % rabatt på boendet","Minst två nätter mellan 4 och 24 januari 2027. Utcheckning senast 24 januari. Exempelvis 7–10, 14–17 eller 21–24 januari. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
- en:["Ski getaway in Dalarna","15% off accommodation","Stay at least two nights between 4 and 24 January 2027. Check out by 24 January. For example, 7–10, 14–17 or 21–24 January. Standard cleaning and linen fees apply.","January discount (15%)"],
- de:["Skiurlaub in Dalarna","15 % auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 4. bis 24. Januar 2027. Abreise spätestens am 24. Januar. Zum Beispiel 7.–10., 14.–17. oder 21.–24. Januar. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
- nl:["Skiweekend in Dalarna","15% korting op je verblijf","Minimaal twee nachten tussen 4 en 24 januari 2027. Uitchecken uiterlijk 24 januari. Bijvoorbeeld 7–10, 14–17 of 21–24 januari. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
+ fr:["Escapade au ski en Dalécarlie","15 % de remise sur l’hébergement","Séjournez au moins deux nuits entre le 4 et le 24 janvier 2027, avec un départ au plus tard le 24 janvier. Par exemple, du 14 au 17 ou du 21 au 24 janvier. Ménage et linge au tarif habituel.","Remise de janvier (15 %)"],
+ sv:["Skidweekend i Dalarna","15 % rabatt på boendet","Minst två nätter mellan 4 och 24 januari 2027. Utcheckning senast 24 januari. Exempelvis 14–17 eller 21–24 januari. Städning och sängkläder till ordinarie pris.","Januarirabatt (15 %)"],
+ en:["Ski getaway in Dalarna","15% off accommodation","Stay at least two nights between 4 and 24 January 2027. Check out by 24 January. For example, 14–17 or 21–24 January. Standard cleaning and linen fees apply.","January discount (15%)"],
+ de:["Skiurlaub in Dalarna","15 % auf den Übernachtungspreis sparen","Mindestens zwei Nächte vom 4. bis 24. Januar 2027. Abreise spätestens am 24. Januar. Zum Beispiel 14.–17. oder 21.–24. Januar. Reinigung und Bettwäsche zum regulären Preis.","Januarrabatt (15 %)"],
+ nl:["Skiweekend in Dalarna","15% korting op je verblijf","Minimaal twee nachten tussen 4 en 24 januari 2027. Uitchecken uiterlijk 24 januari. Bijvoorbeeld 14–17 of 21–24 januari. Schoonmaak en bedlinnen tegen het normale tarief.","Januarikorting (15%)"]
 };
 function skiOpen() {
     return Date.now() < Date.parse("2027-01-24T00:00:00+01:00");
 }
 function skiNight(key) { return key >= "2027-01-04" && key < "2027-01-24"; }
-function skiRate(cents) { return Math.round(cents * 15 / 100); }
+function skiWeekendNight(key) { return key >= "2027-01-07" && key < "2027-01-10"; }
+function skiRate(cents, percentage = 15) { return Math.round(cents * percentage / 100); }
+const skiWeekendCopy = {
+    sv: ["Kanonerbjudande 7–10 januari: 20 % rabatt på boendet!", "Minst två nätter. 20 % på nätterna 7–9 januari; övriga kampanjnätter 15 %."],
+    en: ["Special ski weekend 7–10 January: 20% off accommodation!", "Minimum two nights. 20% off nights 7–9 January; 15% off other campaign nights."],
+    de: ["Skiwochenende 7.–10. Januar: 20 % Rabatt auf die Unterkunft!", "Mindestens zwei Nächte. 20 % vom 7. bis 9. Januar; sonst 15 % in der Aktion."],
+    fr: ["Offre spéciale du 7 au 10 janvier : 20 % de remise sur l’hébergement !", "Deux nuits minimum. 20 % sur les nuits du 7 au 9 janvier ; 15 % sur les autres nuits de l’offre."],
+    nl: ["Topaanbieding 7–10 januari: 20% korting op je verblijf!", "Minimaal twee nachten. 20% op de nachten 7–9 januari; 15% op de overige actienachten."]
+};
+function skiWeekendAvailable() {
+    if (!availabilityLoaded || availabilityLoadFailed) return false;
+    const today = toDateKey(new Date());
+    return [["2027-01-07","2027-01-09"],["2027-01-08","2027-01-10"]].some(([start,end]) => start >= today && !hasUnavailableBetween(start,end));
+}
+function skiDiscountLabel(estimate, language = currentLanguage()) {
+    const label = (skiCopy[language] || skiCopy.en)[3];
+    return label.replace("15", estimate?.skiPercentage || "15");
+}
 function showSkiOffer(show) {
     let banner = document.querySelector(".ski-offer");
     if (!show) { banner?.remove(); return; }
@@ -302,27 +319,31 @@ function showSkiOffer(show) {
         document.querySelector("#availability").prepend(banner);
     }
     const [title, deal, terms] = skiCopy[currentLanguage()] || skiCopy.en;
-    banner.innerHTML = '<div class="ski-pair"><img alt="" src="/ski-alpine.webp"><img alt="" src="/ski-nordic.webp"></div><div><b>'+title+'</b><strong>'+deal+'</strong>'+terms+'</div>';
+    const [weekendTitle, weekendTerms] = skiWeekendCopy[currentLanguage()] || skiWeekendCopy.en;
+    const weekendText = skiWeekendAvailable() ? '<div class="ski-weekend-special"><strong>'+weekendTitle+'</strong><span>'+weekendTerms+'</span></div>' : "";
+    banner.innerHTML = '<div class="ski-pair"><img alt="" src="/ski-alpine.webp"><img alt="" src="/ski-nordic.webp"></div><div>'+weekendText+'<b>'+title+'</b><strong>'+deal+'</strong>'+terms+'</div>';
 }
 
 function getStayEstimate(checkIn, checkOut, guests) {
     const nights = nightsBetween(checkIn, checkOut);
     if (!nights) return null;
-    let subtotal = 0;
+    let subtotal = 0, specialCents = 0;
     for (let day = parseDateKey(checkIn); day < parseDateKey(checkOut); day = addDays(day, 1)) {
         const price = getNightPrice(day, guests, nights);
         if (!price) return null;
         subtotal += price.amount;
+        if (skiWeekendNight(toDateKey(day))) specialCents += Math.round(price.amount * 100);
     }
     const lengthDiscount = nights >= 28 ? pricing.monthlyDiscount : 0;
     const comparisonCents = Math.round(subtotal * 100);
-    const skiDiscount = skiOpen() && nights >= 2 && skiNight(checkIn) && checkOut <= "2027-01-24"
-        ? skiRate(comparisonCents) / 100 : 0;
+    const eligible = skiOpen() && nights >= 2 && skiNight(checkIn) && checkOut <= "2027-01-24";
+    const skiDiscount = eligible ? (skiRate(comparisonCents - specialCents) + skiRate(specialCents,20)) / 100 : 0;
+    const skiPercentage = eligible && specialCents ? (specialCents === comparisonCents ? "20" : "15–20") : "15";
     const accommodation = (comparisonCents - Math.round(skiDiscount * 100)) / 100;
     const cleaning = pricing.cleaning;
     const linen = (Number(guests) || 0) * pricing.linenPerGuest;
     const total = Math.round((accommodation + cleaning + linen) * 100) / 100;
-    return { skiDiscount, total, accommodation, cleaning, linen, comparison: comparisonCents / 100,
+    return { skiDiscount, skiPercentage, total, accommodation, cleaning, linen, comparison: comparisonCents / 100,
         lengthDiscount, nights,
         average: accommodation / nights, labels: [] };
 }
@@ -434,7 +455,7 @@ function updateSummary() {
     });
     const promo = document.querySelector("[data-ski-row]");
     promo.style.display = estimate?.skiDiscount && guests && !unavailable ? "" : "none";
-    promo.firstElementChild.textContent = (skiCopy[currentLanguage()] || skiCopy.en)[3];
+    promo.firstElementChild.textContent = skiDiscountLabel(estimate);
     promo.lastElementChild.textContent = estimate?.skiDiscount ? "−" + formatSek(estimate.skiDiscount) : "";
     const lengthNote = document.querySelector("[data-length-discount]");
     lengthNote.textContent = estimate && guests && !unavailable && estimate.lengthDiscount
@@ -604,7 +625,7 @@ function renderCalendar() {
 
         const nightPrice = getNightPrice(day, getSelectedGuests(), nightsBetween(checkInInput.value, checkOutInput.value) || 0);
         if (nightPrice && skiOpen() && skiNight(key) && (!checkOutInput.value || !checkInInput.value || (skiNight(checkInInput.value) && checkOutInput.value <= "2027-01-24"))) {
-            nightPrice.amount -= skiRate(Math.round(nightPrice.amount * 100)) / 100;
+            nightPrice.amount -= skiRate(Math.round(nightPrice.amount * 100), skiWeekendNight(key) ? 20 : 15) / 100;
         }
         const guide = unavailable && !past ? "×" : nightPrice && !past ? formatShortSek(nightPrice.amount) : "—";
         button.innerHTML = `<span class="calendar-date">${day.getDate()}</span><span class="calendar-rate">${guide}</span>`;
@@ -795,7 +816,7 @@ form.addEventListener("submit", async (event) => {
  `Gasten: ${guests} (${adults} volwassenen, ${children} kinderen)`,
  `Geschatte totaalprijs: ${estimate ? formatSek(estimate.total) : "Op aanvraag"}`,
  `Verblijf: ${estimate ? formatSek(estimate.comparison) : "Op aanvraag"}`,
-        ...(estimate?.skiDiscount ? [(currentLanguage() === "nl" ? skiCopy.nl : skiCopy.en)[3] + ": −" + formatSek(estimate.skiDiscount)] : []),
+        ...(estimate?.skiDiscount ? [skiDiscountLabel(estimate, currentLanguage() === "nl" ? "nl" : "en") + ": −" + formatSek(estimate.skiDiscount)] : []),
  `Schoonmaak: ${formatSek(pricing.cleaning)} per verblijf`, `Beddengoed: ${formatSek(Number(guests) * pricing.linenPerGuest)}`, "",
  `Naam: ${name}`, `E-mail: ${email}`, `Telefoon / WhatsApp: ${phone}`, `Land: ${country}`, "", "Over ons en ons verblijf:", message, "",
  "Laat ons weten of deze data beschikbaar zijn en wat de definitieve prijs is.",
@@ -811,7 +832,7 @@ form.addEventListener("submit", async (event) => {
         `Guests: ${guests} (${adults} adults, ${children} children)`,
         `Estimated price: ${estimate ? `${formatSek(estimate.total)} total (${formatSek(estimate.average)} accommodation per night average)` : "Not calculated"}`,
         `Accommodation: ${estimate ? formatSek(estimate.comparison) : "Price on request"}`,
-        ...(estimate?.skiDiscount ? [(currentLanguage() === "nl" ? skiCopy.nl : skiCopy.en)[3] + ": −" + formatSek(estimate.skiDiscount)] : []),
+        ...(estimate?.skiDiscount ? [skiDiscountLabel(estimate, currentLanguage() === "nl" ? "nl" : "en") + ": −" + formatSek(estimate.skiDiscount)] : []),
         `Cleaning: ${formatSek(pricing.cleaning)} per stay`,
         `Bed linen: ${formatSek(Number(guests) * pricing.linenPerGuest)}`,
         "",
