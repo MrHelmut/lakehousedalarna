@@ -13,7 +13,12 @@ export class StripeSandbox {
     if(idempotencyKey)headers['Idempotency-Key']=idempotencyKey;
     const response=await this.fetcher('https://api.stripe.com/v1/'+path,{method:fields?'POST':'GET',headers,body:fields?new URLSearchParams(fields):undefined,signal:AbortSignal.timeout(20000)});
     const result=await response.json();
-    if(!response.ok||result.livemode===true)throw Error('Stripe sandbox operation failed');
+    if(!response.ok||result.livemode===true){
+      // Only safe machine-readable diagnostics. Never print a Stripe message,
+      // headers, response body, API key, card data or checkout session details.
+      const safe=v=>typeof v==='string'&&/^[a-z0-9_]{1,60}$/.test(v)?v:'unknown';
+      throw Error('Stripe sandbox operation failed (HTTP '+response.status+', type '+safe(result.error?.type)+', code '+safe(result.error?.code)+')');
+    }
     return result;
   }
   async verifyAccount() {
