@@ -5,7 +5,7 @@ function page({saved,lang='sv',path='/sv/',storageFails=false,excluded=false,sea
  const writes=[],scripts=[],listeners={},winListeners={},elements=[],store=new Map(saved?[[KEY,saved]]:[]);
  if(excluded)store.set('lakehouse-analytics-excluded','1');
  class Element{constructor(tag){this.tagName=tag.toUpperCase();this.dataset={};this.hidden=false;this.classList={contains:()=>false};elements.push(this);}setAttribute(){}append(...x){}prepend(){}focus(){}scrollIntoView(){}getBoundingClientRect(){return {bottom:this.hidden?0:100}}querySelector(){return new Element('button')}closest(sel){return sel==='button,a'?this:null}hasAttribute(a){return a==='data-cookie-settings'&&this.settings}addEventListener(){} }
- const doc={readyState:'complete',documentElement:{lang,style:{setProperty(){}}},body:new Element('body'),head:{appendChild:x=>scripts.push(x.src)},activeElement:null,referrer,createElement:t=>new Element(t),querySelector:()=>new Element('footer'),querySelectorAll:()=>[],addEventListener:(n,f)=>listeners[n]=f};
+ const doc={readyState:'complete',documentElement:{lang,style:{setProperty(){}}},body:new Element('body'),head:{appendChild:x=>scripts.push(x.src)},activeElement:null,referrer,getElementById:()=>null,createElement:t=>new Element(t),querySelector:()=>new Element('footer'),querySelectorAll:()=>[],addEventListener:(n,f)=>listeners[n]=f};
  Object.defineProperty(doc,'cookie',{get:()=> '_ga=existing; _ga_MN82629B7R=test; other=keep',set:v=>writes.push(v)});
  const window={dispatchEvent(e){winListeners[e.type]?.(e)},history:{replaceState(){}},addEventListener:(n,f)=>winListeners[n]=f};
  const ctx={window,document:doc,location:{pathname:path,origin:'https://lakehousedalarna.com',hostname:'lakehousedalarna.com',href:'https://lakehousedalarna.com'+path+search,search},localStorage:{getItem:k=>{if(storageFails)throw Error();return store.get(k)},setItem:(k,v)=>{if(storageFails)throw Error();store.set(k,v)}},URL,URLSearchParams,Date,Event,ResizeObserver:class{observe(){}}};
@@ -113,3 +113,26 @@ for(const lang of ['sv','en','de','nl']) {
 console.log('PASS: calendar payloads in all four languages, explicit allowlist, consent required/revoked and internal traffic exclusion.');
 
 p=page({lang:'sv',saved:accepted});p.doc.documentElement.dataset={staticLanguage:'de'};p.winListeners['lakehouse-calendar-month-viewed']({detail:{params:{calendar_month:'2027-07'}}});assert.equal(p.window.dataLayer.at(-1)[2].site_language,'de');console.log('PASS: static site language survives browser translation.');
+
+// AI sources: canonical host, explicit UTM or known referrer, approved medium, no query or private data.
+for (const [source,referrer,expected] of [
+ ['chatgpt.com','', 'chatgpt.com'],['ChatGPT','', 'chatgpt.com'],['','https://chatgpt.com/c/private','chatgpt.com'],
+ ['perplexity','', 'perplexity.ai'],['','https://www.perplexity.ai/search/private','perplexity.ai'],
+ ['copilot.microsoft.com','', 'copilot.microsoft.com'],['','https://copilot.microsoft.com/chats/private','copilot.microsoft.com'],
+ ['gemini','', 'gemini.google.com'],['','https://gemini.google.com/app/private','gemini.google.com'],
+ ['claude.ai','', 'claude.ai'],['','https://claude.ai/chat/private','claude.ai']
+]) {
+ const search=source?'?utm_source='+encodeURIComponent(source)+'&email=private%40example.com':'?email=private%40example.com';
+ p=page({search,referrer});assert.equal(p.scripts.length,0);p.click('accepted');
+ const cfg=p.window.dataLayer.find(x=>x[0]==='config')[2];
+ assert.equal(cfg.campaign_source,expected);assert.equal(cfg.campaign_medium,'referral');
+ assert(!JSON.stringify(cfg).includes('private'));assert.equal(cfg.page_location,'https://lakehousedalarna.com/sv/');
+ p=page({search,referrer,saved:accepted,excluded:true});assert.equal(p.scripts.length,0);
+}
+p=page({saved:accepted,referrer:'https://chatgpt.com.evil.example/a',search:'?utm_source=__proto__'});
+assert.equal(p.window.dataLayer.find(x=>x[0]==='config')[2].campaign_source,undefined);
+p=page({saved:accepted,referrer:'https://gemini.google.com/app/123',search:'?utm_source=google&utm_medium=organic'});
+assert.equal(p.window.dataLayer.find(x=>x[0]==='config')[2].campaign_source,'google');
+p=page({saved:accepted,referrer:'https://lakehousedalarna.com/',search:'?_lh_ref=https%3A%2F%2Fchatgpt.com%2F'});
+assert.equal(p.window.dataLayer.find(x=>x[0]==='config')[2].campaign_source,'chatgpt.com');
+console.log('PASS: identifiable AI referral attribution, privacy, explicit campaign precedence and internal exclusion.');

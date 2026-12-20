@@ -1,6 +1,7 @@
 """Rebuild French translations after the existing language finalizer. Review content/fr.json when source copy changes."""
 from pathlib import Path
 import re, json, html
+from seo_markup import lodging_node
 from html.parser import HTMLParser
 from urllib.parse import quote
 import xml.etree.ElementTree as ET
@@ -22,6 +23,7 @@ def route(s):
 def ld(x):
  if isinstance(x,list):return [ld(v) for v in x]
  if isinstance(x,dict):
+  if x.get('@type')=='LodgingBusiness':return lodging_node()
   out={}
   for k,v in x.items():
    if k=='@type':out[k]=v

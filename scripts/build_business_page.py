@@ -1,6 +1,7 @@
 """Build a quiet Swedish business-stay page using the site's existing design."""
 import re, json
 from pathlib import Path
+from seo_markup import lodging_node, website_node
 ROOT = Path(__file__).resolve().parents[1]
 ROUTE = 'sv/foretagsvistelse/'
 URL = 'https://lakehousedalarna.com/' + ROUTE
@@ -17,7 +18,7 @@ def build():
         head = re.sub(r'<meta '+attr+r' content="[^"]*">', '<meta '+attr+' content="'+value+'">', head)
     head = re.sub(r'<link rel="canonical" href="[^"]*">', '<link rel="canonical" href="'+URL+'">', head)
     head = head.replace('winter-sunset-2026.webp', 'living-dining.jpg')
-    graph = {'@context':'https://schema.org','@graph':[{'@type':'WebPage','@id':URL+'#webpage','url':URL,'name':TITLE,'description':DESCRIPTION,'inLanguage':'sv','about':{'@id':'https://lakehousedalarna.com/#lodging'}}]}
+    graph = {'@context':'https://schema.org','@graph':[website_node(),lodging_node(),{'@type':'WebPage','@id':URL+'#webpage','url':URL,'name':TITLE,'description':DESCRIPTION,'inLanguage':'sv','isPartOf':{'@id':'https://lakehousedalarna.com/#website'},'about':{'@id':'https://lakehousedalarna.com/#lodging'}}]}
     head += '<script type="application/ld+json">'+json.dumps(graph,ensure_ascii=False)+'</script></head>'
     header = template[template.index('<body'):template.index('<main>')]
     # This page has no equivalent translations yet: don't suggest unrelated pages as alternates.

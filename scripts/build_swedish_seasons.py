@@ -41,7 +41,7 @@ PAGES = [
 def build():
     template = (ROOT/'sv/foretagsvistelse/index.html').read_text(encoding='utf-8')
     header = template[template.index('<body'):template.index('<main>')]
-    links = '<a href="/sv/semesterhus-vid-sjo/">Sommar, vår och höst vid sjön</a><a href="/sv/skidsemester-dalarna/">Skidsemester i Dalarna</a><a href="/sv/foretagsvistelse/">Företagsvistelser</a><a href="/sv/upplev-dalarna/">Upplev Dalarna</a>'
+    links = '<a href="/sv/boende-skid-vm-falun-2027/">Boende under skid-VM i Falun 2027</a><a href="/sv/semesterhus-vid-sjo/">Sommar, vår och höst vid sjön</a><a href="/sv/skidsemester-dalarna/">Skidsemester i Dalarna</a><a href="/sv/foretagsvistelse/">Företagsvistelser</a><a href="/sv/upplev-dalarna/">Upplev Dalarna</a>'
     for page in PAGES:
         url = BASE + page['route']
         head = template[:template.index('</head>')]

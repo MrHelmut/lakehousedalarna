@@ -63,8 +63,18 @@
     window.gtag('js',new Date());
     const query=new URLSearchParams(location.search), campaign={};
     const source=query.get('utm_source'), medium=query.get('utm_medium');
-    if(['google','bing','instagram','facebook','facebook.com','newsletter','dalarna.nu'].includes(source))campaign.campaign_source=source;
+    // Known AI referrals only. Preserve generic Google/Bing attribution: their normal
+    // search traffic cannot reliably be distinguished from AI search.
+    const aiSources=Object.freeze({"chatgpt.com":"chatgpt.com","chatgpt":"chatgpt.com","chat.openai.com":"chatgpt.com","perplexity.ai":"perplexity.ai","perplexity":"perplexity.ai","www.perplexity.ai":"perplexity.ai","copilot.microsoft.com":"copilot.microsoft.com","copilot":"copilot.microsoft.com","gemini.google.com":"gemini.google.com","gemini":"gemini.google.com","claude.ai":"claude.ai","claude":"claude.ai"});
+    let refHost='';
+    try {refHost=new URL(referrer).hostname.toLowerCase();}catch{}
+    const knownAi=value=>typeof value==='string' && Object.hasOwn(aiSources,value.toLowerCase()) ? aiSources[value.toLowerCase()] : '';
+    const regularSource=['google','bing','instagram','facebook','facebook.com','newsletter','dalarna.nu'].includes(source);
+    const aiSource=knownAi(source)||(!regularSource&&!source?knownAi(refHost):'');
+    if(regularSource)campaign.campaign_source=source;
+    else if(aiSource)campaign.campaign_source=aiSource;
     if(['organic','social','paid_social','cpc','email','referral','paid_referral'].includes(medium))campaign.campaign_medium=medium;
+    else if(aiSource)campaign.campaign_medium='referral';
     // Only approved public campaign labels; never forward arbitrary query content.
     if(['foretagspresentation_2026','dalarna_nu','skivm_2027_muenchen','vinter_2027_januari'].includes(query.get('utm_campaign')))campaign.campaign_name=query.get('utm_campaign');
     if(['artikel','facebook_inlagg'].includes(query.get('utm_content')))campaign.campaign_content=query.get('utm_content');

@@ -1,6 +1,7 @@
 """Build the approved Falun 2027 landing pages without altering the shared design."""
 from pathlib import Path
 import json,re,html
+from seo_markup import lodging_node, website_node
 ROOT=Path(__file__).resolve().parents[1]
 BASE='https://lakehousedalarna.com'
 ROUTES={'en':'en/falun-2027-accommodation/','sv':'sv/boende-skid-vm-falun-2027/','de':'de/unterkunft-ski-wm-falun-2027/','nl':'nl/accommodatie-wk-ski-falun-2027/'}
@@ -38,11 +39,11 @@ def build():
   quote=f'<figure class="vm-guest-quote" id="guest-review"><blockquote><p>“{e(d["reviewQuote"])}”</p></blockquote><figcaption>{e(d["reviewAttribution"])}</figcaption></figure>'
   main=main.replace('<div class="vm-booking-actions">',quote+'<div class="vm-booking-actions">')
   main+='<section class="guest-faq seo-section" id="guest-questions"><h2>'+e(d['faqHeading'])+'</h2>'+''.join('<details><summary>'+e(q)+'</summary><p>'+e(a)+'</p></details>' for q,a in d['faq'])+'</section></main>'
-  graph={'@context':'https://schema.org','@graph':[{'@type':'WebPage','@id':url+'#webpage','url':url,'name':d['title'],'description':d['description'],'inLanguage':lang,'about':{'@id':BASE+'/#lodging'}},{'@type':'LodgingBusiness','@id':BASE+'/#lodging','name':'Lake House Dalarna','alternateName':'Solsidan Dalarna','url':BASE+'/','image':image,'address':{'@type':'PostalAddress','addressLocality':'Falun','addressRegion':'Dalarna','addressCountry':'SE'},'containsPlace':{'@type':'Accommodation','numberOfBedrooms':3,'occupancy':{'@type':'QuantitativeValue','value':6}}},{'@type':'FAQPage','@id':url+'#guest-questions','inLanguage':lang,'mainEntity':[{'@type':'Question','name':q,'acceptedAnswer':{'@type':'Answer','text':a}} for q,a in d['faq']]}]}
+  graph={'@context':'https://schema.org','@graph':[website_node(),{'@type':'WebPage','@id':url+'#webpage','url':url,'name':d['title'],'description':d['description'],'inLanguage':lang,'isPartOf':{'@id':BASE+'/#website'},'about':{'@id':BASE+'/#lodging'}},lodging_node(),{'@type':'FAQPage','@id':url+'#guest-questions','inLanguage':lang,'mainEntity':[{'@type':'Question','name':q,'acceptedAnswer':{'@type':'Answer','text':a}} for q,a in d['faq']]}]}
   if lang=='nl':
    head=head.replace('<html lang="nl">','<html lang="nl-NL">')
    for entity in graph['@graph']:
-    if 'inLanguage' in entity:entity['inLanguage']='nl-NL'
+    if isinstance(entity.get('inLanguage'),str):entity['inLanguage']='nl-NL'
   head+='<link rel="preload" as="image" href="/images/site/winter-sunset-2026.webp">'
   head+='<script type="application/ld+json">'+json.dumps(graph,ensure_ascii=False).replace('</','<\\/')+'</script></head>'
   footer=f'<footer><div class="footer-content"><h2>Lake House Dalarna</h2><p>Solsidan Dalarna · Rogsjön · Falun</p><div class="footer-links"><a href="/{lang}/">{e(d["home"])}</a><a href="/{HOUSE[lang]}">{e(d["discover"])}</a><a href="{booking}">{e(d["cta"])}</a><a href="/privacy/{lang}.html" data-privacy-link>{e(d["privacy"])}</a></div><p class="copyright">© 2026 Lake House Dalarna</p></div></footer><script src="/navigation.js?v=20260917-nav-spacing"></script></body></html>'

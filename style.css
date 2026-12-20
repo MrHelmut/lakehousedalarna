@@ -4897,3 +4897,6 @@ a.lake-map-button:focus-visible,.whatsapp-contact a:focus-visible,.whatsapp-floa
 .gallery-grid .photo-brand img,.space-images .photo-brand img{display:block;width:48%;height:auto;max-height:none;max-width:none;aspect-ratio:auto;object-fit:contain;transform:none;border-radius:0;box-shadow:none;background:transparent;transition:none}
 
 .flag-fr{background:linear-gradient(90deg,#0055a4 0 33.333%,#fff 33.333% 66.667%,#ef4135 66.667% 100%);}
+
+/* Contextual seasonal guide link; local to the new intro link. */
+.intro .intro-guide{margin:14px 0 0;font-size:15px;line-height:1.55}.intro .intro-guide a{color:inherit;text-decoration:underline;text-underline-offset:3px}

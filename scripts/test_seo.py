@@ -1,5 +1,6 @@
 import json,re,html
 from pathlib import Path
+from seo_markup import lodging_node
 root=Path(__file__).resolve().parents[1]
 pages=[*root.glob('fr/**/index.html'),*root.glob('sv/**/index.html'),*root.glob('en/**/index.html'),*root.glob('de/**/index.html'),*root.glob('nl/**/index.html'),*root.glob('de/*.html'),root/'sweden-lake-house.html',root/'ski-holiday-sweden.html']
 for p in pages:
@@ -9,6 +10,9 @@ for p in pages:
     graph=json.loads(scripts[-1])['@graph']
     page=next(n for n in graph if n['@type']=='WebPage')
     assert page['url']==re.search(r'rel="canonical" href="([^"]+)"',text)[1]
+    identity=next((n for n in graph if n.get('@id')=='https://lakehousedalarna.com/#lodging'),None)
+    assert identity == lodging_node(),p
+    assert any(n.get('@type')=='WebSite' for n in graph),p
     for node in graph:
         assert 'aggregateRating' not in node
         if node['@type']=='FAQPage':
