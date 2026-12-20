@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { BookingFlow,MemoryStore } from './core.mjs';
 import { StripeSandbox } from './stripe-sandbox.mjs';
 import { bookingConfirmation } from './confirmation.mjs';
 
-const testKey=process.env.STRIPE_SMOKE_TEST_KEY;
-delete process.env.STRIPE_SMOKE_TEST_KEY;
+const testKey=readFileSync(0,'utf8').trim();
 if(!/^sk_test_/.test(testKey||'')||process.env.STRIPE_SMOKE_ACCOUNT!=='acct_1UE7nrA4UpAzEjLo')throw Error('Explicit test-only Lake House Stripe account required');
 const stripe=new StripeSandbox({key:testKey,accountId:process.env.STRIPE_SMOKE_ACCOUNT,successUrl:'https://example.invalid/booking-test-success',cancelUrl:'https://example.invalid/booking-test-cancel'});
 await stripe.verifyAccount();
