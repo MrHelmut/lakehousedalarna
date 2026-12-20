@@ -12,16 +12,16 @@ export function makeOwnerReviewTestMailer({key,ownerInbox,fetcher=fetch,now=()=>
     const money=n=>new Intl.NumberFormat('sv-SE',{style:'currency',currency:'SEK'}).format(n/100);
     const deadline=new Intl.DateTimeFormat('sv-SE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Stockholm'}).format(new Date(booking.expiresAt));
     const text=['TEST - ingen riktig bokning eller kortbetalning.',
-      'En fiktiv bokningsf�rfr�gan v�ntar p� ditt godk�nnande.',
-      'Ankomst: '+booking.arrival,'Avresa: '+booking.departure,'G�ster: '+booking.guests,
+      'En fiktiv bokningsf\u00f6rfr\u00e5gan v\u00e4ntar p\u00e5 ditt godk\u00e4nnande.',
+      'Ankomst: '+booking.arrival,'Avresa: '+booking.departure,'G\u00e4ster: '+booking.guests,
       'Totalpris: '+money(booking.total),'Reserverad handpenning: '+money(booking.deposit),
-      'Sista godk�nnandetid: '+deadline+' (svensk tid)',
-      '�ppna din �garportal, kontrollera Airbnb och godk�nn eller neka.',
-      'Detta mejl kan aldrig i sig godk�nna eller debitera en bokning.'].join('\n');
+      'Sista godk\u00e4nnandetid: '+deadline+' (svensk tid)',
+      '\u00d6ppna din \u00e4garportal, kontrollera Airbnb och godk\u00e4nn eller neka.',
+      'Detta mejl kan aldrig i sig godk\u00e4nna eller debitera en bokning.'].join('\n');
     const response=await fetcher('https://api.resend.com/emails',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'booking-next-test-owner-review/'+booking.id},
-      body:JSON.stringify({from:'Lake House Dalarna <booking@lakehousedalarna.com>',to:[ownerInbox],subject:'TEST - Ny bokningsf�rfr�gan att granska',text})
+      body:JSON.stringify({from:'Lake House Dalarna <booking@lakehousedalarna.com>',to:[ownerInbox],subject:'TEST - Ny bokningsf\u00f6rfr\u00e5gan att granska',text})
     });
     if(!response.ok)throw Error('Owner notification not accepted');
     const b=await response.json();
