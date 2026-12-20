@@ -46,3 +46,10 @@ Run only in authorized Cloud Shell with a short-lived impersonation grant on `bo
 ## Actual Stripe test-mode smoke test
 
 Use the isolated `stripe-cloud-smoke.mjs` script with the expected Lake House Stripe account and **only** a test secret entered through a hidden terminal prompt. Never put secrets in chat, the command line, log output or Git. It creates three synthetic hosted Checkout sessions, waits for completion using official Stripe test cards, verifies manual authorization and no money received, then tests capture on approval, cancellation on denial, and cancellation on a simulated 24-hour timeout. It uses a RAM store, sends no email, and intentionally returns to an invalid test-only domain. This is separate from the deployed staging/webhook test.
+
+## Test evidence — 2026-12-20
+
+- 23/23 automated tests passed in Cloud Shell, including the local HTTP preview/API round trip. The upgraded pinned dependencies reported zero known vulnerabilities in npm audit at that time.
+- Actual named Firestore database smoke test passed (synthetic run `ccaadf5c`): default database access denied; approval, rejection, expiry, overlap, mirror, confirmation and idempotent simulated capture verified. The owner's temporary impersonation permission was removed and the service-account policy was verified to have no bindings.
+- Actual Stripe sandbox hosted Checkout smoke test passed: three synthetic SEK 2,321.00 handpens/reservations (each 25% of its quoted total) authorized without capture; one captured after approval with repeat approval idempotent; one canceled on decline; one canceled on simulated 24-hour expiry. The test confirmed the expected Stripe account and used only official test cards. No real money moved.
+- Not yet verified end-to-end: deployed Firebase HTTPS function, actual signed Stripe webhook delivery, email delivery, Airbnb/production calendar integration and production site integration. Do not publish this candidate or enable live payments until these checks and the separate production review have passed.
