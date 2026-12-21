@@ -139,6 +139,20 @@ test('reconciliation retries interrupted cancellation and never captures',async(
   f.stripe.cancel=cancel;await f.flow.reconcileOne(id);
   assert.equal(f.store.data.get(id).status,'rejected');assert.equal(f.stripe.cancels,1);assert.equal(f.stripe.captures,0);
 });
+test('late checkout event releases the hold rather than leaving the dates permanently blocked',async()=>{
+  const f=fixture(),r=await f.start(),session='cs_test_'+r.id;await f.stripe.authorize(session);f.advance(deadlineMs+1000);
+  assert.equal(await f.flow.checkoutCompleted(r.id,session),'expired');assert.equal(f.store.data.get(r.id).status,'expired');assert.equal(f.stripe.captures,0);assert.equal(f.stripe.cancels,1);assert.equal(f.store.outbox.get(r.id+':guest_expired').kind,'guest_expired');
+  await f.start();
+});
+test('interrupted owner approval never initiates capture during reconciliation; after deadline cancel verified hold',async()=>{
+  const f=fixture(),id=await f.authorized();f.stripe.capture=async()=>{throw Error('Network failed before capture');};
+  await assert.rejects(f.flow.approve(id,owner,true));assert.equal(f.store.data.get(id).status,'approving');
+  await f.flow.reconcileOne(id);assert.equal(f.store.data.get(id).status,'approving');assert.equal(f.stripe.captures,0);
+  f.advance(deadlineMs+1);await f.flow.reconcileOne(id);assert.equal(f.store.data.get(id).status,'expired');assert.equal(f.stripe.captures,0);assert.equal(f.stripe.cancels,1);
+});
+test('payment independently canceled before expiry reopens calendar without capturing',async()=>{
+  const f=fixture(),id=await f.authorized();await f.stripe.cancel(f.store.data.get(id).paymentId);await f.flow.reconcileOne(id);assert.equal(f.store.data.get(id).status,'expired');assert.equal(f.stripe.captures,0);assert.equal(f.store.outbox.get(id+':guest_expired').kind,'guest_expired');await f.start();
+});
 test('payment metadata, amount, currency and live-mode mismatches rejected',async()=>{
   for(const [key,value] of [['amount',1],['bookingId','different'],['currency','usd'],['livemode',true],['captureMethod','automatic']]){
     const f=fixture(),r=await f.start(),session='cs_test_'+r.id;
