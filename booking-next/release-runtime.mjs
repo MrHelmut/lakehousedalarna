@@ -27,7 +27,7 @@ export function makeProductionPaymentRuntime({config,client,adminAuth,appCheck,p
  const ownerAuth=makeVerifiedOwnerAuth({auth:adminAuth,expectedUid:config.ownerUid,webApiKey:config.webApiKey,fetcher,now});
  const verifyWebhook=(raw,header)=>verifyLiveBookingWebhook(raw,header,config.webhookSecret,config.stripeAccount,now());
  const router=makeReleaseRouter({flow,store,appCheck,expectedAppId:config.appId,quota,ownerAuth,ownerGuard,mode:'live',verifyWebhook});
- return {router,reconcile:makeLiveReconcileWorker({flow,store,now}),verify:async()=>{await store.verify();await stripe.verifyAccount();await priceGuard();await calendar();}};
+ return {router,reconcile:makeLiveReconcileWorker({flow,store,now}),verify:async()=>{await store.verify();await stripe.verifyAccount();await priceGuard();await calendar();await store.transaction(tx=>{tx.requests();tx.external();});}};
 }
 // Separate process and identity, never supplied a Stripe key or webhook secret.
 export function makeProductionMailRuntime({config,client,fetcher=fetch,now=()=>Date.now()}){
@@ -35,5 +35,5 @@ export function makeProductionMailRuntime({config,client,fetcher=fetch,now=()=>D
  if(config.stripeKey||config.webhookSecret)throw Error('Payment credentials forbidden in mail runtime');
  const store=new ScopedMailStore({...client,expectedUid:config.mailerUid});
  const mailer=makeLiveMailCandidate({key:config.resendKey,ownerInbox:config.ownerInbox,replyTo:config.replyTo,releaseEnabled:true,fetcher,now});
- return {worker:makeLiveMailWorker({store,mailer,now}),verify:()=>store.verify()};
+ return {worker:makeLiveMailWorker({store,mailer,now}),verify:async()=>{await store.verify();await store.queuedKeys();}};
 }
