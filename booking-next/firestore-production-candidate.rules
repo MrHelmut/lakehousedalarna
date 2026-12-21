@@ -93,15 +93,23 @@ service cloud.firestore {
   }
   function paymentTransition(old,next) {
    return ((old.status=='creating_checkout' && next.status in ['checkout_open','needs_attention'])
-     || (old.status=='checkout_open' && next.status in ['pending_review','expired'])
+     || (old.status=='checkout_open' && next.status in ['pending_review','declining','expired'])
      || (old.status=='pending_review' && next.status in ['approving','declining'])
      || (old.status=='approving' && next.status in ['confirmed','expired'])
      || (old.status=='declining' && next.status in ['rejected','expired']))
     && next.diff(old).affectedKeys().hasOnly(['status','sessionId','paymentId','authorizedAt','expiresAt','approvedBy','approvalAt','confirmedAt','paid','paymentSchedule','cancelReason','closedAt','reason']);
   }
+  function mailEventExists(id,kind) {
+   let key=id+'-'+kind;
+   return exists(/databases/$(database)/documents/bookingNextOutbox/$(key));
+  }
   match /bookingNextRequests/{id} {
    allow read: if paymentBackend();
-   allow get: if paymentMailer() && resource.data.status in ['pending_review','confirmed','rejected','expired'];
+   // Transient approving/declining records may be read only to skip a queued
+   // owner notice for the same booking; no listing or unrelated records.
+   allow get: if paymentMailer() && resource.data.status in ['pending_review','approving','declining','confirmed','rejected','expired']
+    && (mailEventExists(id,'owner_review') || mailEventExists(id,'guest_confirmed')
+      || mailEventExists(id,'guest_rejected') || mailEventExists(id,'guest_expired'));
    allow create: if paymentBackend() && paymentData(request.resource.data,id)
     && request.resource.data.status=='creating_checkout' && lockAdvanced() && paymentMirrors(id,request.resource.data);
    allow update: if paymentBackend() && paymentData(request.resource.data,id)
@@ -263,4 +271,3 @@ service cloud.firestore {
   }
  }
 }
-
