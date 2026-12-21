@@ -125,3 +125,23 @@ Visa fictional Jan 25–27 quote SEK 8,028; 25% hold SEK 2,007, Stripe requires_
 ### Durable limits and quota rule verification
 
 Added a fixed-document, transaction-based quota candidate with independently bounded quote/start/owner counters (60/5/30 per minute, 2000/50/600 per UTC day). The ordinary enquiry does not invoke this API. No personal identifiers are stored. Rule changes require the exact backend UID and claim; deny anonymous, owner, cleaner, mailer, wrong UID/claim, arbitrary quota IDs, collection listing and counter rollback/over-limit writes; enforce current server-time buckets. 77 local unit tests passed, zero failed, one cloud-only skipped. Actual Firestore emulator demo project test run passed all 18/18 checks (exit 0; explicitly detected demo project, not the live project). Production rules still have non-provisioned identities and remain disabled; no data or production configuration was changed. The limit can temporarily reject secure checkout requests at capacity: the independent existing enquiry remains available.
+
+## Final production candidate checks - 2026-12-21 (not live)
+
+- Composed production payment router, separate scoped mail worker, durable quota,
+  exact price-source hashes, bounded private reconciliation, live-mode Stripe
+  verification and multilingual card/Klarna/PayPal wording. Existing stage code
+  remains isolated. No production credential included.
+- 90 automated code tests passed locally, zero failed, one cloud-specific skip.
+- 19/19 rule checks passed in Google Cloud Shell with Firestore emulator
+  project `demo-lhd-booking`, exit code 0, at commit
+  `8bc288086d12c8c35f6372a5f4e5db57c55773df`. Mailer cannot access a
+  booking before an outbox event exists or modify its booking/payment/lock.
+- Real payment-method sandbox verification (card, Klarna 30-day invoice and
+  PayPal) is separate from real-money payment verification. Do not equate
+  approval in the dashboard or sandbox tests with production readiness.
+- Blockers: final approved versioned terms, provision exact separate production
+  Firebase identities and App Check, deploy scoped functions with production
+  secrets, coordinate compatible owner calendar-lock migration, run controlled
+  production end-to-end verification with public flags off, then publish.
+  No live database writes or production charges were made in these checks.
