@@ -129,13 +129,13 @@ export class BookingFlow {
     if(['pending_review','approving','confirmed','declining','rejected','expired'].includes(r.status))return r.status;
     const p=await this.stripe.retrieveSession(sessionId);
     this.verify(r,p);
-    if(p.status!=='requires_capture')fail('payment','Payment not authorized');
-    if(!Number.isFinite(p.captureBefore)||p.captureBefore<=this.now())fail('payment','Authorization already expired');
+    if(p.status!=='requires_capture'||p.amountCapturable!==r.deposit||p.amountReceived!==0)fail('payment','Payment not authorized for exact deposit');
+    if(!Number.isFinite(p.authorizedAt)||p.authorizedAt<r.createdAt-60000||p.authorizedAt>this.now()+60000||!Number.isFinite(p.captureBefore)||p.captureBefore<=this.now())fail('payment','Authorization window not verified');
     return this.store.transaction(tx=>{
       const current=tx.get(id);
       if(current.status==='pending_review'||current.status==='confirmed')return current.status;
       if(current.status!=='checkout_open')fail('state','Not awaiting checkout');
-      const authorizedAt=Math.min(this.now(),p.authorizedAt??this.now());
+      const authorizedAt=Math.min(this.now(),p.authorizedAt);
       const expiresAt=Math.min(authorizedAt+deadlineMs,p.captureBefore-60000,stockholmDayStart(current.arrival));
       if(expiresAt<=this.now())fail('payment','Authorization too short');
       tx.save({...current,paymentId:p.id,status:'pending_review',authorizedAt,expiresAt});
@@ -160,7 +160,7 @@ export class BookingFlow {
     // Retrieve before any capture; never use a guest-supplied amount.
     let p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
     if(p.status==='requires_capture') {
-      if(r.expiresAt<=this.now()||p.captureBefore<=this.now())fail('expired','Capture window ended');
+      if(r.expiresAt<=this.now()||!Number.isFinite(p.captureBefore)||p.captureBefore<=this.now()||p.amountReceived!==0||p.amountCapturable!==r.deposit)fail('expired','Capture window or exact deposit not verified');
       p=await this.stripe.capture(r.paymentId,r.deposit,'capture-'+id);this.verify(r,p);
     }
     if(p.status!=='succeeded'||p.amountReceived!==r.deposit)fail('payment','Capture not verified');
@@ -189,35 +189,41 @@ export class BookingFlow {
     if(['rejected','expired'].includes(r.status))return r.status;
     let p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
     if(p.status==='requires_capture') {p=await this.stripe.cancel(r.paymentId,'cancel-'+id);this.verify(r,p);}
-    if(p.status!=='canceled')fail('payment','Cancellation uncertain; keep calendar held');
+    if(p.status!=='canceled'||p.amountReceived!==0)fail('payment','Cancellation uncertain; keep calendar held');
     return this.finishDeclined(id,p);
   }
   async finishDeclined(id,p) {
     return this.store.transaction(tx=>{const r=tx.get(id);this.verify(r,p);
       if(['rejected','expired'].includes(r.status))return r.status;
-      if(r.status!=='declining'||p.status!=='canceled')fail('state','Cancellation not verified');
+      if(r.status!=='declining'||p.status!=='canceled'||p.amountReceived!==0)fail('state','Cancellation not verified');
       tx.save({...r,status:r.cancelReason,closedAt:this.now()});tx.notify(id,'guest_'+r.cancelReason);return r.cancelReason;
     });
   }
-  async reconcile() {
-    const requests=await this.store.transaction(tx=>tx.requests());
-    const errors=[];
-    for(const r of requests)try{
+  async reconcileOne(id) {
+      const r=await this.store.transaction(tx=>tx.get(id));
+      if(!r)return;
       if(r.status==='pending_review'&&r.expiresAt<=this.now())await this.decline(r.id,{role:'owner',uid:'expiry'},true);
       else if(r.status==='approving'){
         const p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
         // Never initiate a new charge in a scheduled job.
         if(p.status==='succeeded')await this.finishConfirmed(r.id,p);
-        else if(p.status==='canceled')await this.store.transaction(tx=>{const v=tx.get(r.id);if(v.status==='approving'){tx.save({...v,status:'expired'});tx.notify(v.id,'guest_expired');}});
+        else if(p.status==='canceled'&&p.amountReceived===0)await this.store.transaction(tx=>{const v=tx.get(r.id);if(v.status==='approving'){tx.save({...v,status:'expired'});tx.notify(v.id,'guest_expired');}});
       }else if(r.status==='declining'){
-        const p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
+        let p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
+        // An interrupted cancellation can be retried with the same idempotency key.
+        // The reconciler never initiates a capture.
+        if(p.status==='requires_capture'){p=await this.stripe.cancel(r.paymentId,'cancel-'+r.id);this.verify(r,p);}
         if(p.status==='canceled')await this.finishDeclined(r.id,p);
       }else if(r.status==='checkout_open'){
         const session=await this.stripe.sessionStatus(r.sessionId);
         if(session.status==='complete')await this.checkoutCompleted(r.id,r.sessionId);
         else if(session.status==='expired')await this.store.transaction(tx=>{const v=tx.get(r.id);if(v.status==='checkout_open')tx.save({...v,status:'expired'});});
       }
-    }catch{errors.push(r.id);}
+  }
+  async reconcile() {
+    const requests=await this.store.transaction(tx=>tx.requests());
+    const errors=[];
+    for(const r of requests)try{await this.reconcileOne(r.id);}catch{errors.push(r.id);}
     return errors;
   }
 }
@@ -235,4 +241,3 @@ export class MemoryStore {
     const p=this.tail.then(work,work);this.tail=p.catch(()=>{});return p;
   }
 }
-
