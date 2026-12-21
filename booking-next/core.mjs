@@ -29,7 +29,7 @@ export function quote(input, pricing, now = Date.now()) {
   const {arrival, departure, adults, children} = input;
   const today = stockholmDate(now);
   if (!validDate(arrival) || !validDate(departure) || arrival < today || arrival >= departure) fail('dates','Invalid dates');
-  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults+children > 6) fail('guests','1-6 guests including at least one adult');
+  if (!Number.isInteger(adults) || !Number.isInteger(children) || adults < 1 || children < 0 || adults+children > 6) fail('guests','1–6 guests including at least one adult');
   const guests=adults+children, nights=(Date.parse(departure)-Date.parse(arrival))/dayMs;
   const min = (arrival >= '2027-02-21' && arrival <= '2027-02-27') || (arrival >= '2027-03-04' && arrival <= '2027-03-06') ? 3 : 2;
   if (nights < min || nights > 366) fail('dates','Minimum stay or maximum range not satisfied');
@@ -87,11 +87,12 @@ function details(input) {
 // All state changes are serialized by Store.transaction. No calls to Stripe inside
 // that transaction: remote operations are idempotent and ambiguous results stay blocked.
 export class BookingFlow {
-  constructor({store,stripe,pricing,calendar,now=()=>Date.now(),termsVersion='sandbox-v1',mode='test',releaseEnabled=false}) {
-    if(!['test','live'].includes(mode)||(mode==='live'&&(releaseEnabled!==true||stripe?.mode!=='live'||store?.productionScope!==true||termsVersion==='sandbox-v1')))throw Error('Explicit production release configuration required');
-    Object.assign(this,{store,stripe,pricing,calendar,now,termsVersion,mode});
+  constructor({store,stripe,pricing,calendar,priceGuard,now=()=>Date.now(),termsVersion='sandbox-v1',mode='test',releaseEnabled=false}) {
+    if(!['test','live'].includes(mode)||(mode==='live'&&(releaseEnabled!==true||stripe?.mode!=='live'||store?.productionScope!==true||termsVersion==='sandbox-v1'||typeof priceGuard!=='function')))throw Error('Explicit production release configuration required');
+    Object.assign(this,{store,stripe,pricing,calendar,priceGuard,now,termsVersion,mode});
   }
   async quote(input) {
+    if(this.priceGuard)await this.priceGuard();
     const q=quote(input,this.pricing,this.now());
     // Same-day arrivals and a checkout that would cross the arrival date use
     // the unchanged ordinary enquiry route. No new authorization is opened.
@@ -129,19 +130,30 @@ export class BookingFlow {
     if(['pending_review','approving','confirmed','declining','rejected','expired'].includes(r.status))return r.status;
     const p=await this.stripe.retrieveSession(sessionId);
     this.verify(r,p);
+    if(p.status==='canceled'&&p.amountReceived===0)return this.store.transaction(tx=>{
+      const current=tx.get(id);if(current.status!=='checkout_open')return current.status;
+      tx.save({...current,paymentId:p.id,status:'expired',cancelReason:'expired',closedAt:this.now()});tx.notify(id,'guest_expired');return 'expired';
+    });
     if(p.status!=='requires_capture'||p.amountCapturable!==r.deposit||p.amountReceived!==0)fail('payment','Payment not authorized for exact deposit');
-    if(!Number.isFinite(p.authorizedAt)||p.authorizedAt<r.createdAt-60000||p.authorizedAt>this.now()+60000||!Number.isFinite(p.captureBefore)||p.captureBefore<=this.now())fail('payment','Authorization window not verified');
-    return this.store.transaction(tx=>{
+    if(!Number.isFinite(p.authorizedAt)||p.authorizedAt<r.createdAt-60000||p.authorizedAt>this.now()+60000||!Number.isFinite(p.captureBefore))fail('payment','Authorization window not verified');
+    const result=await this.store.transaction(tx=>{
       const current=tx.get(id);
       if(current.status==='pending_review'||current.status==='confirmed')return current.status;
       if(current.status!=='checkout_open')fail('state','Not awaiting checkout');
       const authorizedAt=Math.min(this.now(),p.authorizedAt);
       const expiresAt=Math.min(authorizedAt+deadlineMs,p.captureBefore-60000,stockholmDayStart(current.arrival));
-      if(expiresAt<=this.now())fail('payment','Authorization too short');
+      // A late verified event must not leave the calendar occupied forever.
+      // First reserve the cancellation transition, then release only after
+      // Stripe independently verifies canceled with zero captured amount.
+      if(expiresAt<=this.now()){
+        tx.save({...current,paymentId:p.id,status:'declining',authorizedAt,expiresAt,cancelReason:'expired'});return 'declining';
+      }
       tx.save({...current,paymentId:p.id,status:'pending_review',authorizedAt,expiresAt});
       tx.notify(id,'owner_review');
       return 'pending_review';
     });
+    if(result==='declining'){await this.reconcileOne(id);return (await this.store.transaction(tx=>tx.get(id))).status;}
+    return result;
   }
   async approve(id, owner, airbnbChecked) {
     if(!owner?.uid||owner.role!=='owner'||airbnbChecked!==true)fail('owner','Owner and current Airbnb check required');
@@ -202,12 +214,24 @@ export class BookingFlow {
   async reconcileOne(id) {
       const r=await this.store.transaction(tx=>tx.get(id));
       if(!r)return;
-      if(r.status==='pending_review'&&r.expiresAt<=this.now())await this.decline(r.id,{role:'owner',uid:'expiry'},true);
+      if(r.status==='pending_review'){
+        if(r.expiresAt<=this.now())await this.decline(r.id,{role:'owner',uid:'expiry'},true);
+        else{
+          const p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
+          if(p.status==='canceled'&&p.amountReceived===0){
+            const changed=await this.store.transaction(tx=>{const v=tx.get(r.id);if(v.status!=='pending_review')return false;tx.save({...v,status:'declining',cancelReason:'expired'});return true;});
+            if(changed)await this.finishDeclined(r.id,p);
+          }
+        }
+      }
       else if(r.status==='approving'){
-        const p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
+        let p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
         // Never initiate a new charge in a scheduled job.
+        if(p.status==='requires_capture'&&r.expiresAt<=this.now()){
+          p=await this.stripe.cancel(r.paymentId,'cancel-'+r.id);this.verify(r,p);
+        }
         if(p.status==='succeeded')await this.finishConfirmed(r.id,p);
-        else if(p.status==='canceled'&&p.amountReceived===0)await this.store.transaction(tx=>{const v=tx.get(r.id);if(v.status==='approving'){tx.save({...v,status:'expired'});tx.notify(v.id,'guest_expired');}});
+        else if(p.status==='canceled'&&p.amountReceived===0)await this.store.transaction(tx=>{const v=tx.get(r.id);if(v.status==='approving'){tx.save({...v,status:'expired',cancelReason:'expired',closedAt:this.now()});tx.notify(v.id,'guest_expired');}});
       }else if(r.status==='declining'){
         let p=await this.stripe.retrievePayment(r.paymentId);this.verify(r,p);
         // An interrupted cancellation can be retried with the same idempotency key.
