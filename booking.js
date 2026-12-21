@@ -220,9 +220,8 @@ function trackDateSelection() {
 let requestStarted = false;
 function startBookingRequest() {
     if (requestStarted) return;
-    const detail={sent:false};
-    window.dispatchEvent(new CustomEvent("lakehouse-booking-start",{detail}));
-    requestStarted=detail.sent;
+    requestStarted = true;
+    window.dispatchEvent(new Event("lakehouse-booking-start"));
 }
 
 function nightsBetween(checkIn, checkOut) {
@@ -766,7 +765,6 @@ async function loadAvailability() {
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (requestSending || requestComplete || form.querySelector("[name=botcheck]")?.checked) return;
-    startBookingRequest();
     const reviewedPromo = document.querySelector("[data-ski-row]").style.display !== "none";
     requestSending=true;
     validateSelection();
