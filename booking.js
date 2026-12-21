@@ -987,3 +987,10 @@ renderCalendar();
 updateSummary();
 loadAvailability();
 
+
+// Optional staged card flow; existing enquiry remains independent.
+import('/booking-next/client-config.mjs').then(async ({guestCheckoutConfig}) => {
+    if (!guestCheckoutConfig.enabled) return;
+    const {mountSecureBooking} = await import('/booking-next/secure-booking-client.mjs');
+    mountSecureBooking(document.querySelector('[data-booking-request-form]'), guestCheckoutConfig, {language: currentLanguage});
+}).catch(() => { /* ordinary enquiry remains available */ });
