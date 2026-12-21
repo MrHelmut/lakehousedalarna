@@ -125,6 +125,20 @@ test('duplicate webhook cannot duplicate notification or payment',async()=>{
   const f=fixture(),id=await f.authorized();await f.flow.checkoutCompleted(id,'cs_test_'+id);
   assert.equal(f.store.outbox.size,1);assert.equal(f.stripe.captures,0);
 });
+test('authorization requires a real timestamp and full uncaptured deposit',async()=>{
+  for(const [key,value] of [['authorizedAt',NaN],['authorizedAt',0],['captureBefore',NaN],['amountCapturable',1],['amountReceived',1]]){
+    const f=fixture(),r=await f.start(),session='cs_test_'+r.id;
+    await f.stripe.authorize(session);f.stripe.payments.get('pi_test_'+r.id)[key]=value;
+    await assert.rejects(f.flow.checkoutCompleted(r.id,session),{code:'payment'});assert.equal(f.store.outbox.size,0);assert.equal(f.stripe.captures,0);
+  }
+});
+test('reconciliation retries interrupted cancellation and never captures',async()=>{
+  const f=fixture(),id=await f.authorized(),cancel=f.stripe.cancel.bind(f.stripe);
+  f.stripe.cancel=async()=>{throw Error('Network failed before cancellation');};
+  await assert.rejects(f.flow.decline(id,owner));assert.equal(f.store.data.get(id).status,'declining');
+  f.stripe.cancel=cancel;await f.flow.reconcileOne(id);
+  assert.equal(f.store.data.get(id).status,'rejected');assert.equal(f.stripe.cancels,1);assert.equal(f.stripe.captures,0);
+});
 test('payment metadata, amount, currency and live-mode mismatches rejected',async()=>{
   for(const [key,value] of [['amount',1],['bookingId','different'],['currency','usd'],['livemode',true],['captureMethod','automatic']]){
     const f=fixture(),r=await f.start(),session='cs_test_'+r.id;
@@ -162,4 +176,3 @@ test('Stripe API adapter uses test-only key, correct account, manual capture and
   assert.equal(body.get('payment_intent_data[capture_method]'),'manual');assert.equal(body.get('line_items[0][price_data][unit_amount]'),'271270');
   assert.equal(body.get('payment_method_types[0]'),'card');assert.equal(calls[1].options.headers['Idempotency-Key'],'checkout-example');
 });
-
