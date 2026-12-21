@@ -1,10 +1,10 @@
 // IAM authenticates the caller of these worker/preflight entry points. Never
 // route them through the publicly invokable Stripe/guest HTTP entry point.
 const reply=(status,body)=>({status,body,headers:{'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'}});
-export function gatePublicBooking(router,{guestEnabled=false,ownerEnabled=false}={}){
+export function gatePublicBooking(router,{guestEnabled=false,ownerEnabled=false,quoteEnabled=false,ownerReadEnabled=false}={}){
  return async req=>{
-  if(['/quote','/start'].includes(req.path)&&guestEnabled!==true)return reply(503,{error:'Secure reservations unavailable; use ordinary enquiry'});
-  if(req.path.startsWith('/owner/')&&ownerEnabled!==true)return reply(503,{error:'Owner review temporarily unavailable'});
+  if((req.path==='/start'&&guestEnabled!==true)||(req.path==='/quote'&&guestEnabled!==true&&quoteEnabled!==true))return reply(503,{error:'Secure reservations unavailable; use ordinary enquiry'});
+  if(req.path.startsWith('/owner/')&&ownerEnabled!==true&&!(ownerReadEnabled===true&&req.path==='/owner/requests'))return reply(503,{error:'Owner review temporarily unavailable'});
   return router(req); // signed payment events remain reconcilable during rollback
  };
 }
