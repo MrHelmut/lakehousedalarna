@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function member() {
+   return request.auth != null && request.auth.token.email_verified == true
+    && exists(/databases/$(database)/documents/members/$(request.auth.uid)) && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.active == true
+    && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role in ['owner','cleaner'];
+  }
+
+  function owner() { return member() && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'owner'; }
+  function portalBooking(d) {
+   return d.keys().hasAll(['source','status','arrival','departure','guestName','guests','noteLanguage','address','updatedAt','updatedBy'])
+    && d.source == 'direct-portal' && d.status in ['reserved','confirmed','blocked','cancelled']
+    && d.arrival is string && d.arrival.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && d.departure is string && d.departure.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.departure > d.arrival
+    && d.guestName is string && d.guestName.size() <= 60 && d.guests is string
+    && (d.status in ['blocked','cancelled'] || (d.guestName.size() > 0 && d.guests.matches('^[1-6]$')))
+    && d.noteLanguage in ['sv','en','de'] && d.address == 'Harnäsudden 26'
+    && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+  }
+  function mirrored(id,d) {
+   let m=getAfter(/databases/$(database)/documents/ownerAvailability/$(id)).data;
+   return m.start==d.arrival && m.end==d.departure && m.active==(d.status in ['reserved','confirmed','blocked']);
+  }
+  // NOT deployable until exact UIDs are approved and emulator tests pass.
+  function paymentBackend() { return request.auth != null && request.auth.uid=='__BOOKING_BACKEND_UID_NOT_SET__' && request.auth.token.booking_backend==true; }
+  function paymentMailer() { return request.auth != null && request.auth.uid=='__BOOKING_MAILER_UID_NOT_SET__' && request.auth.token.booking_mailer==true; }
+  function lockPath() { return /databases/$(database)/documents/ownerBookingLocks/main; }
+  function lockNext(d) {
+   return d.keys().hasOnly(['revision']) && d.revision is int && d.revision==(exists(lockPath()) ? get(lockPath()).data.revision+1 : 1);
+  }
+  function lockAdvanced() { return existsAfter(lockPath()) && lockNext(getAfter(lockPath()).data); }
+  function paymentId(id) { return id.matches('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'); }
+  function paymentMirrorId(id) { return id.matches('^owner-bookingnext-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'); }
+  function paymentRequest(id) { return getAfter(/databases/$(database)/documents/bookingNextRequests/$(id)).data; }
+  function paymentActive(d) { return !(d.status in ['expired','rejected','cancelled']); }
+  function paymentStatus(d) { return !paymentActive(d) ? 'cancelled' : d.status=='confirmed' ? 'confirmed' : 'reserved'; }
+  function paymentData(d,id) {
+   return d.id==id && paymentId(id)
+    && d.keys().hasAll(['arrival','departure','adults','children','guests','nights','total','deposit','balance','currency','guest','createdAt','checkoutExpiresAt','status','termsVersion','acceptedAt','paymentTerms'])
+    && d.keys().hasOnly(['id','arrival','departure','adults','children','guests','nights','accommodation','discount','cleaning','linen','total','deposit','balance','currency','guest','createdAt','checkoutExpiresAt','status','termsVersion','acceptedAt','paymentTerms','sessionId','paymentId','authorizedAt','expiresAt','approvedBy','approvalAt','confirmedAt','paid','paymentSchedule','cancelReason','closedAt','reason'])
+    && d.arrival is string && d.arrival.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && d.departure is string && d.departure.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.departure>d.arrival
+    && d.guests is int && d.guests>=1 && d.guests<=6
+    && d.adults is int && d.adults>=1 && d.children is int && d.children>=0 && d.adults+d.children==d.guests
+    && d.total is int && d.total>0 && d.deposit is int && d.deposit>0 && d.balance is int && d.balance>0
+    && d.deposit+d.balance==d.total && d.deposit*4>=d.total-1 && d.deposit*4<=d.total+2 && d.currency=='sek'
+    && d.guest is map && d.guest.keys().hasOnly(['name','email','phone','country','message','language'])
+    && d.guest.name is string && d.guest.name.size()>0 && d.guest.name.size()<=60
+    && d.guest.email is string && d.guest.email.size()<=254 && d.guest.phone is string && d.guest.phone.size()<=40
+    && d.guest.country is string && d.guest.country.size()<=80 && d.guest.message is string && d.guest.message.size()<=2000
+    && d.guest.language in ['sv','en','de','nl','fr']
+    && d.status in ['creating_checkout','checkout_open','pending_review','approving','confirmed','declining','rejected','expired','cancelled','needs_attention']
+    && (d.status=='confirmed' ? d.paid==d.deposit && d.paymentSchedule is list : d.get('paid',0)==0);
+  }
+  function paymentRange(d,r) { return d.keys().hasOnly(['start','end','active']) && d.start==r.arrival && d.end==r.departure && d.active==paymentActive(r); }
+  function paymentBooking(d,r) {
+   return d.source=='direct-payment' && d.status==paymentStatus(r) && d.arrival==r.arrival && d.departure==r.departure
+    && d.guestName==(d.status=='confirmed' ? r.guest.name : '') && d.guests.matches('^[1-6]$')
+    && d.noteLanguage in ['sv','en','de'] && d.address=='Harnäsudden 26'
+    && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+  }
+  function paymentMirrors(id,r) {
+   let mirrorId='owner-bookingnext-'+id;
+   return paymentRange(getAfter(/databases/$(database)/documents/ownerAvailability/$(mirrorId)).data,r)
+    && paymentBooking(getAfter(/databases/$(database)/documents/bookings/$(mirrorId)).data,r);
+  }
+  function paymentTransition(old,next) {
+   return ((old.status=='creating_checkout' && next.status in ['checkout_open','needs_attention'])
+     || (old.status=='checkout_open' && next.status in ['pending_review','expired'])
+     || (old.status=='pending_review' && next.status in ['approving','declining'])
+     || (old.status=='approving' && next.status in ['confirmed','expired'])
+     || (old.status=='declining' && next.status in ['rejected','expired']))
+    && next.diff(old).affectedKeys().hasOnly(['status','sessionId','paymentId','authorizedAt','expiresAt','approvedBy','approvalAt','confirmedAt','paid','paymentSchedule','cancelReason','closedAt','reason']);
+  }
+  match /bookingNextRequests/{id} {
+   allow read: if paymentBackend();
+   allow get: if paymentMailer() && resource.data.status in ['pending_review','confirmed','rejected','expired'];
+   allow create: if paymentBackend() && paymentData(request.resource.data,id)
+    && request.resource.data.status=='creating_checkout' && lockAdvanced() && paymentMirrors(id,request.resource.data);
+   allow update: if paymentBackend() && paymentData(request.resource.data,id)
+    && paymentTransition(resource.data,request.resource.data) && lockAdvanced() && paymentMirrors(id,request.resource.data);
+  }
+  function paymentOutbox(d,key) {
+   let r=paymentRequest(d.id);
+   return paymentId(d.id) && key==d.id+'-'+d.kind && d.keys().hasOnly(['id','kind','status','createdAt'])
+    && d.status=='queued' && d.createdAt==request.time
+    && ((d.kind=='owner_review' && r.status=='pending_review') || (d.kind=='guest_confirmed' && r.status=='confirmed')
+     || (d.kind=='guest_rejected' && r.status=='rejected') || (d.kind=='guest_expired' && r.status=='expired'));
+  }
+  match /bookingNextOutbox/{key} {
+   allow get: if paymentBackend();
+   allow read: if paymentMailer();
+   allow create: if paymentBackend() && paymentOutbox(request.resource.data,key);
+   allow update: if paymentMailer() && (
+    (resource.data.status=='queued' && request.resource.data.status=='sending' && request.resource.data.attemptedAt==request.time
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','attemptedAt']))
+    || (resource.data.status=='sending' && request.resource.data.status in ['sent','needs_attention','skipped'] && request.resource.data.finishedAt==request.time
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','finishedAt','messageId'])
+      && (request.resource.data.status!='sent' || (request.resource.data.messageId is string && request.resource.data.messageId.size()<=80))));
+  }
+  match /ownerAvailability/{id} {
+   allow create, update: if paymentBackend() && paymentMirrorId(id) && lockAdvanced()
+    && paymentRange(request.resource.data,paymentRequest(id.split('owner-bookingnext-')[1]));
+  }
+  match /bookings/{id} {
+   allow create: if paymentBackend() && paymentMirrorId(id) && lockAdvanced()
+    && request.resource.data.keys().hasOnly(['source','status','arrival','departure','guestName','guests','noteLanguage','address','updatedAt','updatedBy'])
+    && paymentBooking(request.resource.data,paymentRequest(id.split('owner-bookingnext-')[1]));
+   allow update: if paymentBackend() && paymentMirrorId(id) && resource.data.source=='direct-payment' && lockAdvanced()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','guestName','guests','noteLanguage','updatedAt','updatedBy'])
+    && paymentBooking(request.resource.data,paymentRequest(id.split('owner-bookingnext-')[1]));
+  }
+  match /ownerBookingLocks/main {
+   allow read: if owner() || paymentBackend();
+   allow create, update: if (owner() || paymentBackend()) && lockNext(request.resource.data);
+  }
+  match /ownerAvailability/{id} {
+   allow read: if true;
+   allow create, update: if owner() && lockAdvanced() && !paymentMirrorId(id) && id.matches('^owner-[a-zA-Z0-9-]+$')
+    && request.resource.data.keys().hasOnly(['start','end','active'])
+    && getAfter(/databases/$(database)/documents/bookings/$(id)).data.source == 'direct-portal'
+    && mirrored(id,getAfter(/databases/$(database)/documents/bookings/$(id)).data);
+  }
+  match /bookings/{id} {
+   allow create: if owner() && lockAdvanced() && !paymentMirrorId(id) && id.matches('^owner-[a-zA-Z0-9-]+$') && portalBooking(request.resource.data)
+    && request.resource.data.keys().hasOnly(['source','status','arrival','departure','guestName','guests','noteLanguage','address','updatedAt','updatedBy'])
+    && request.resource.data.status in ['reserved','confirmed','blocked'] && mirrored(id,request.resource.data);
+   allow update: if owner() && lockAdvanced() && !paymentMirrorId(id) && resource.data.source == 'direct-portal' && portalBooking(request.resource.data)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','updatedBy'])
+    && ((resource.data.status=='reserved' && request.resource.data.status in ['confirmed','cancelled'])
+     || (resource.data.status in ['confirmed','blocked'] && request.resource.data.status=='cancelled'))
+    && mirrored(id,request.resource.data);
+  }
+  match /cleaningProposals/{id} {
+   allow read: if member();
+   allow create, update: if member()
+    && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'cleaner'
+    && get(/databases/$(database)/documents/bookings/$(id)).data.status == 'confirmed'
+    && request.resource.data.keys().hasAll(['day','start','end','message','status','scheduleKey','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasOnly(['day','start','end','message','status','scheduleKey','updatedBy','updatedAt'])
+    && request.resource.data.status == 'pending'
+    && request.resource.data.day is string && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.start is string && request.resource.data.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+    && request.resource.data.end is string && request.resource.data.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+    && request.resource.data.end > request.resource.data.start
+    && request.resource.data.message is string && request.resource.data.message.size() <= 1000
+    && request.resource.data.scheduleKey is string && request.resource.data.scheduleKey.size() <= 500
+    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+   allow update: if owner() && resource.data.status == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedBy','updatedAt'])
+    && request.resource.data.status in ['approved','rejected']
+    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+    && (request.resource.data.status == 'rejected' ||
+      (getAfter(/databases/$(database)/documents/bookings/$(id)).data.cleaningDate == resource.data.day
+       && getAfter(/databases/$(database)/documents/bookings/$(id)).data.cleaningTime == resource.data.start+'–'+resource.data.end
+       && getAfter(/databases/$(database)/documents/bookings/$(id)).data.cleaningDeadline == resource.data.end));
+  }
+  match /bookings/{id} {
+   allow update: if owner() && resource.data.status == 'confirmed'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cleaningDate','cleaningTime','cleaningDeadline'])
+    && get(/databases/$(database)/documents/cleaningProposals/$(id)).data.status == 'pending'
+    && getAfter(/databases/$(database)/documents/cleaningProposals/$(id)).data.status == 'approved'
+    && request.resource.data.cleaningDate == getAfter(/databases/$(database)/documents/cleaningProposals/$(id)).data.day
+    && request.resource.data.cleaningTime == getAfter(/databases/$(database)/documents/cleaningProposals/$(id)).data.start+'–'+getAfter(/databases/$(database)/documents/cleaningProposals/$(id)).data.end
+    && request.resource.data.cleaningDeadline == getAfter(/databases/$(database)/documents/cleaningProposals/$(id)).data.end;
+  }
+  match /members/{uid} { allow get: if request.auth != null && request.auth.uid == uid; }
+  match /bookings/{id} {
+   allow read: if member();
+   allow update: if member()
+    && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'owner'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestName','guests','noteLanguage'])
+    && request.resource.data.guestName is string && request.resource.data.guestName.size() <= 60
+    && request.resource.data.guests is string && request.resource.data.guests.matches('^([1-9]|[1-9][0-9])?$')
+    && request.resource.data.noteLanguage in ['sv','en','de'];
+  }
+  // Only a non-personal service timestamp is public. No listing or client writes.
+  match /health/notifications { allow get: if true; }
+  match /routines/{id} { allow read: if member(); }
+  match /cleaningInstructions/{id} {
+   allow read: if member();
+   allow create, update: if member()
+    && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'owner'
+    && exists(/databases/$(database)/documents/bookings/$(id))
+    && request.resource.data.keys().hasAll(['text','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasOnly(['text','updatedBy','updatedAt'])
+    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+    && request.resource.data.updatedBy == request.auth.uid
+    && request.resource.data.updatedAt == request.time;
+  }
+  match /cleaningConfirmations/{id} {
+   allow read: if member();
+   allow create, update: if member()
+    && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'cleaner'
+    && exists(/databases/$(database)/documents/bookings/$(id))
+    && get(/databases/$(database)/documents/bookings/$(id)).data.status == 'confirmed'
+    && request.resource.data.keys().hasAll(['accepted','scheduleKey','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasOnly(['accepted','scheduleKey','updatedBy','updatedAt'])
+    && request.resource.data.accepted is bool
+    && request.resource.data.scheduleKey is string && request.resource.data.scheduleKey.size() <= 500
+    && request.resource.data.updatedBy == request.auth.uid
+    && request.resource.data.updatedAt == request.time;
+  }
+  match /borlangeCleanings/{id} {
+   allow read: if member();
+   allow create: if owner()
+    && request.resource.data.keys().hasOnly(['day','note','doneAt','createdAt','createdBy'])
+    && request.resource.data.day is string
+    && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.note is string && request.resource.data.note.size() <= 2000
+    && request.resource.data.doneAt == null
+    && request.resource.data.createdAt == request.time
+    && request.resource.data.createdBy == request.auth.uid;
+   allow update: if member() && resource.data.doneAt == null
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['doneAt'])
+    && request.resource.data.doneAt == request.time;
+  }
+  match /cleanings/{id} {
+   allow read: if member();
+   allow create, update: if member()
+    && exists(/databases/$(database)/documents/bookings/$(id)) && get(/databases/$(database)/documents/bookings/$(id)).data.status == 'confirmed'
+    && request.resource.data.keys().hasAll(['c0','c1','c2','c3','c4','c5','c6','c7','note','doneAt','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasOnly(['c0','c1','c2','c3','c4','c5','c6','c7','note','doneAt','updatedAt','updatedBy'])
+    && request.resource.data.c0 is bool && request.resource.data.c1 is bool
+    && request.resource.data.c2 is bool && request.resource.data.c3 is bool
+    && request.resource.data.c4 is bool && request.resource.data.c5 is bool
+    && request.resource.data.c6 is bool && request.resource.data.c7 is bool
+    && request.resource.data.note is string && request.resource.data.note.size() <= 2000
+    && request.resource.data.updatedAt == request.time
+    && request.resource.data.updatedBy == request.auth.uid
+    && (request.resource.data.doneAt == null ||
+      (request.resource.data.doneAt is timestamp
+       && (request.resource.data.doneAt == request.time || (resource != null && request.resource.data.doneAt == resource.data.doneAt))
+       && request.resource.data.c0 && request.resource.data.c1 && request.resource.data.c2 && request.resource.data.c3
+       && request.resource.data.c4 && request.resource.data.c5 && request.resource.data.c6 && request.resource.data.c7));
+  }
+ }
+}
+
