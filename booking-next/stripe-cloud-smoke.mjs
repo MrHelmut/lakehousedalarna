@@ -11,7 +11,9 @@ import { bookingConfirmation } from './confirmation.mjs';
 
 const testKey=readFileSync(0,'utf8').trim();
 if(!/^sk_test_/.test(testKey||'')||process.env.STRIPE_SMOKE_ACCOUNT!=='acct_1UE7nrA4UpAzEjLo')throw Error('Explicit test-only Lake House Stripe account required');
-const stripe=new StripeSandbox({key:testKey,accountId:process.env.STRIPE_SMOKE_ACCOUNT,successUrl:'https://example.invalid/booking-test-success',cancelUrl:'https://example.invalid/booking-test-cancel'});
+const method=process.env.STRIPE_SMOKE_METHOD||'card';
+if(!['card','klarna','paypal'].includes(method))throw Error('Explicit authorized sandbox payment method required');
+const stripe=new StripeSandbox({key:testKey,accountId:process.env.STRIPE_SMOKE_ACCOUNT,methods:[method],successUrl:'https://example.invalid/booking-test-success',cancelUrl:'https://example.invalid/booking-test-cancel'});
 await stripe.verifyAccount();
 const pricing=JSON.parse(await readFile(new URL('./pricing-snapshot.json',import.meta.url)));
 const store=new MemoryStore();let offset=0;
@@ -39,13 +41,13 @@ try{
     jobs.push({kind,id:record.id,sessionId:record.sessionId,deposit:q.deposit,input});
     console.log('TEST ONLY '+kind+' ('+(q.deposit/100).toFixed(2)+' SEK): '+started.url);
   }
-  console.log('Complete the three test-only checkout sessions with a Stripe test card; polling for 12 minutes.');
+  console.log('Complete the three test-only '+method+' checkout sessions using official simulated payment details; polling for 12 minutes.');
   const until=Date.now()+12*60*1000;
   while(Date.now()<until){
     for(const job of jobs.filter(j=>!j.authorized)){
       const session=await stripe.sessionStatus(job.sessionId);assert.equal(session.livemode,false);
       if(session.status==='complete'){
-        const p=await stripe.retrieveSession(job.sessionId);assert.equal(p.status,'requires_capture');assert.equal(p.amountReceived,0);assert.equal(p.amount,job.deposit);
+        const p=await stripe.retrieveSession(job.sessionId);assert.equal(p.status,'requires_capture');assert.equal(p.amountReceived,0);assert.equal(p.amount,job.deposit);assert.equal(p.amountCapturable,job.deposit);assert.equal(p.method,method);
         assert.equal(await flow.checkoutCompleted(job.id,job.sessionId),'pending_review');job.authorized=true;job.paymentId=p.id;
         console.log('PASS '+job.kind+': exact deposit authorized, not captured');
       }
@@ -62,6 +64,6 @@ try{
   assert.equal(await flow.decline(b.id,owner),'rejected');const denied=await stripe.retrievePayment(b.paymentId);assert.equal(denied.status,'canceled');assert.equal(denied.amountReceived,0);await flow.quote(b.input);
   offset=24*3600000+1000;assert.deepEqual(await flow.reconcile(),[]);
   const expired=await stripe.retrievePayment(c.paymentId);assert.equal(expired.status,'canceled');assert.equal(expired.amountReceived,0);assert.equal((await store.transaction(tx=>tx.get(c.id))).status,'expired');
-  console.log('PASS: actual Stripe test checkout; approval/capture idempotency, decline, simulated 24-hour timeout/cancel and synthetic confirmation. No live charges, email or production data.');
+  console.log('PASS: actual Stripe '+method+' test checkout; approval/capture idempotency, decline, simulated 24-hour timeout/cancel and synthetic confirmation. No live charges, email or production data.');
 }catch(error){console.error('Stripe smoke test failed: '+(error.code||error.name));process.exitCode=1;}
 finally{await safeCleanup();}
