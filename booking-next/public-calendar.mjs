@@ -6,7 +6,7 @@ const DAY=86400000;
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
 const validRange=(start,end)=>validDate(start)&&validDate(end)&&start<end&&Date.parse(end)-Date.parse(start)<=730*DAY;
 const invalid=()=>{throw Error('Calendar unavailable; do not take a payment reservation');};
-export function makeReadOnlyCalendar({fetcher=fetch,now=()=>Date.now()}={}){
+export function makeReadOnlyCalendar({fetcher=fetch,now=()=>Date.now(),ownerAvailabilityInTransaction=false}={}){
   async function get(url){
     const r=await fetcher(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Accept:'application/json'}});
     if(!r.ok)invalid();
@@ -20,6 +20,9 @@ export function makeReadOnlyCalendar({fetcher=fetch,now=()=>Date.now()}={}){
        !Array.isArray(c.blocked_ranges)||c.blocked_ranges.length>730||
        !c.blocked_ranges.every(r=>r&&validRange(r.start,r.end)))invalid();
     const blocked_ranges=c.blocked_ranges.map(r=>({start:r.start,end:r.end}));
+    // The production candidate reads ownerAvailability under its shared lock.
+    // Do not count its own reservation a second time during owner approval.
+    if(ownerAvailabilityInTransaction===true)return {coverage_start:c.coverage_start,coverage_end:c.coverage_end,updated_at:c.updated_at,booked_dates:[...new Set(c.booked_dates)],blocked_ranges};
     const visited=new Set();let token='';
     do{
       if(visited.size>=20||visited.has(token))invalid();
