@@ -25,6 +25,7 @@ try{
  await check('UID and custom claim both required',async()=>{await assertFails(paymentWrite(badBackend,2,original));await assertFails(paymentWrite(badClaim,2,original));});
  await check('backend cannot create request without both mirrors and lock',async()=>{await assertFails(setDoc(doc(backendDb,'bookingNextRequests',id),original));await assertFails(paymentWrite(backendDb,2,original,{skipLock:true}));await assertFails(paymentWrite(backendDb,2,original,{wrongRange:true}));});
  await check('backend creates locked reservation atomically',()=>assertSucceeds(paymentWrite(backendDb,2,original)));
+ await check('mailer cannot read a request before its outbox event exists',()=>assertFails(getDoc(doc(mailDb,'bookingNextRequests',id))));
  await check('anonymous and cleaner cannot view payment details',async()=>{for(const db of [guestDb,cleanerDb,ownerDb])await assertFails(getDoc(doc(db,'bookingNextRequests',id)));const pub=await getDoc(doc(guestDb,'ownerAvailability',mirror));assert.deepEqual(pub.data(),{start:original.arrival,end:original.departure,active:true});});
  const open={...original,status:'checkout_open',sessionId:'cs_test_fake'};
  await check('checkout-open transition and lock succeed',()=>assertSucceeds(paymentWrite(backendDb,3,open)));
