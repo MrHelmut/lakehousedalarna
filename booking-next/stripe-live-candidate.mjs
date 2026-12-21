@@ -1,4 +1,5 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
+import {authorizationWindow} from './stripe-authorization.mjs';
 // Never provisioned or activated by this module. A restricted live key, known
 // Stripe account and explicit release flag are required and supplied at runtime.
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -25,7 +26,7 @@ export class StripeLiveCandidate {
  }
  async sessionStatus(id){if(!session.test(id))fail();const x=await this.request('checkout/sessions/'+encodeURIComponent(id));if(x.id!==id)fail();return x;}
  async retrieveSession(id){const x=await this.sessionStatus(id);if(x.status!=='complete'||!pi.test(x.payment_intent)||!uuid.test(x.metadata?.booking_id)||x.client_reference_id!==x.metadata.booking_id)fail();const p=await this.retrievePayment(x.payment_intent);if(p.bookingId!==x.metadata.booking_id)fail();return p;}
- normalize(x){if(!pi.test(x.id)||!uuid.test(x.metadata?.booking_id)||x.livemode!==true)fail();return {id:x.id,bookingId:x.metadata.booking_id,status:x.status,currency:x.currency,amount:x.amount,amountReceived:x.amount_received,captureMethod:x.capture_method,captureBefore:Number(x.latest_charge?.payment_method_details?.card?.capture_before)*1000,authorizedAt:Number(x.latest_charge?.created)*1000,livemode:true};}
+ normalize(x){if(!pi.test(x.id)||!uuid.test(x.metadata?.booking_id)||x.livemode!==true)fail();return {id:x.id,bookingId:x.metadata.booking_id,status:x.status,currency:x.currency,amount:x.amount,amountReceived:x.amount_received,amountCapturable:x.amount_capturable,captureMethod:x.capture_method,...authorizationWindow(x,['card']),livemode:true};}
  async retrievePayment(id){if(!pi.test(id))fail();const p=this.normalize(await this.request('payment_intents/'+encodeURIComponent(id)+'?expand%5B%5D=latest_charge'));if(p.id!==id)fail();return p;}
  async capture(id,amount,key){if(!pi.test(id)||!Number.isSafeInteger(amount)||amount<=0||!/^capture-[a-f0-9-]{36}$/.test(key))fail();await this.verifyAccount();const before=await this.retrievePayment(id);if(key!=='capture-'+before.bookingId||before.status!=='requires_capture'||before.amount!==amount||before.currency!=='sek'||before.captureMethod!=='manual')fail();const p=this.normalize(await this.request('payment_intents/'+encodeURIComponent(id)+'/capture',{amount_to_capture:String(amount)},key));if(p.id!==id||p.bookingId!==before.bookingId)fail();return p;}
  async cancel(id,key){if(!pi.test(id)||!/^cancel-[a-f0-9-]{36}$/.test(key))fail();await this.verifyAccount();const before=await this.retrievePayment(id);if(key!=='cancel-'+before.bookingId||before.status!=='requires_capture'||before.currency!=='sek'||before.captureMethod!=='manual')fail();const p=this.normalize(await this.request('payment_intents/'+encodeURIComponent(id)+'/cancel',{cancellation_reason:'requested_by_customer'},key));if(p.id!==id||p.bookingId!==before.bookingId)fail();return p;}
@@ -37,4 +38,3 @@ export function verifyLiveBookingWebhook(raw,header,secret,accountId,now=Date.no
  if(e.type==='checkout.session.completed'||e.type==='checkout.session.expired'){if(!session.test(o.id)||o.client_reference_id!==o.metadata.booking_id||o.livemode!==true)fail();return {type:e.type,bookingId:o.metadata.booking_id,sessionId:o.id};}
  if(['payment_intent.succeeded','payment_intent.canceled'].includes(e.type)){if(!pi.test(o.id)||o.livemode!==true)fail();return {type:e.type,bookingId:o.metadata.booking_id,paymentId:o.id};}return null;
 }
-
