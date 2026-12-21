@@ -45,7 +45,7 @@ const send=(res,out)=>{res.set('Cache-Control','no-store');res.set('X-Content-Ty
 export async function bookingProductionApi(req,res){
  try{
   const runtime=await setupPayment();
-  return httpAdapter(gatePublicBooking(runtime.router,{guestEnabled:e.BOOKING_GUEST_ENABLED==='true',ownerEnabled:e.BOOKING_OWNER_ENABLED==='true'}))(req,res);
+  return httpAdapter(gatePublicBooking(runtime.router,{guestEnabled:e.BOOKING_GUEST_ENABLED==='true',ownerEnabled:e.BOOKING_OWNER_ENABLED==='true',quoteEnabled:e.BOOKING_QUOTE_ENABLED==='true',ownerReadEnabled:e.BOOKING_OWNER_READ_ENABLED==='true'}))(req,res);
  }catch{return send(res,{status:503,body:{error:'Booking service unavailable'}});}
 }
 export async function bookingProductionPreflight(req,res){
