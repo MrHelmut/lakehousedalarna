@@ -37,6 +37,18 @@ try{
  await check('approved transition then confirmed writes cleaning mirror and email',async()=>{await assertSucceeds(paymentWrite(backendDb,5,approving));await assertSucceeds(paymentWrite(backendDb,6,{...approving,status:'confirmed',confirmedAt:150,paid:2500,paymentSchedule:[{amount:2500,paid:true}]},{event:'guest_confirmed'}));const s=await getDoc(doc(cleanerDb,'bookings',mirror));assert.equal(s.data().status,'confirmed');assert.equal(s.data().guestName,guest.name);assert(!('email' in s.data()));});
  await check('backend cannot reset sent outbox or alter existing booking',async()=>{await assertFails(setDoc(doc(backendDb,'bookingNextOutbox',id+'-owner_review'),{status:'queued'},{merge:true}));await assertFails(setDoc(doc(backendDb,'bookings',privateBooking),{status:'cancelled'},{merge:true}));});
  await check('server-read lists under shared lock accessible only as backend',async()=>{await runTransaction(backendDb,async tx=>{const lock=await tx.get(doc(backendDb,'ownerBookingLocks','main'));assert.equal(lock.data().revision,6);const [requests,ranges]=await Promise.all([getDocsFromServer(query(collection(backendDb,'bookingNextRequests'),limit(501))),getDocsFromServer(query(collection(backendDb,'ownerAvailability'),limit(501)))]);assert.equal(requests.size,1);assert.equal(ranges.size,2);});});
+ const quotaWindow=()=>{const t=Date.now();return {dayStart:Math.floor(t/86400000)*86400000,minuteStart:Math.floor(t/60000)*60000,dailyCount:1,minuteCount:1};};
+ await check('only scoped backend can read or advance fixed quota records',async()=>{
+  for(const db of [guestDb,cleanerDb,ownerDb,mailDb,badBackend,badClaim]){await assertFails(setDoc(doc(db,'bookingNextLimits','start'),quotaWindow()));await assertFails(getDoc(doc(db,'bookingNextLimits','start')));}
+  await assertFails(setDoc(doc(backendDb,'bookingNextLimits','unknown'),quotaWindow()));
+  await assertSucceeds(setDoc(doc(backendDb,'bookingNextLimits','start'),quotaWindow()));await assertSucceeds(getDoc(doc(backendDb,'bookingNextLimits','start')));await assertFails(getDocs(collection(backendDb,'bookingNextLimits')));
+ });
+ await check('quota counters are bounded, monotonic and tied to server time',async()=>{
+  const ref=doc(backendDb,'bookingNextLimits','start'),snapshot=(await getDoc(ref)).data();
+  await assertFails(setDoc(ref,snapshot));await assertFails(setDoc(ref,{...snapshot,dailyCount:99,minuteCount:99}));await assertFails(setDoc(ref,{...snapshot,minuteStart:snapshot.minuteStart+60000,dailyCount:2,minuteCount:1}));await assertFails(setDoc(ref,{...snapshot,minuteStart:snapshot.minuteStart-60000,dailyCount:2,minuteCount:1}));
+  for(let i=2;i<=5;i++)await assertSucceeds(setDoc(ref,{...snapshot,dailyCount:i,minuteCount:i}));
+  await assertFails(setDoc(ref,{...snapshot,dailyCount:6,minuteCount:6}));
+  await assertSucceeds(setDoc(doc(backendDb,'bookingNextLimits','owner'),quotaWindow()));
+ });
  console.log('RULES TESTS PASSED '+passed+'/'+passed);
 }finally{await env.cleanup();}
-
