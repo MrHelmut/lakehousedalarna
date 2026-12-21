@@ -23,7 +23,7 @@ export function scopedCalendarRows(requestDocs,availabilityDocs){
 export class ScopedCalendarStore{
  constructor({db,auth,expectedUid,doc,collection,query,limit,getDocsFromServer,runTransaction,serverTimestamp}){
    if(db?.app?.options?.projectId!==project||auth?.app?.options?.projectId!==project||typeof expectedUid!=='string'||expectedUid.length<10||![doc,collection,query,limit,getDocsFromServer,runTransaction,serverTimestamp].every(f=>typeof f==='function'))fail();
-   Object.assign(this,{db,auth,expectedUid,doc,collection,query,limit,getDocsFromServer,runTransaction,serverTimestamp});
+   Object.assign(this,{db,auth,expectedUid,doc,collection,query,limit,getDocsFromServer,runTransaction,serverTimestamp,productionScope:true});
  }
  async verify(){const u=this.auth.currentUser;if(u?.uid!==this.expectedUid)fail();const token=await u.getIdTokenResult();if(this.auth.currentUser!==u||token.claims.booking_backend!==true||token.claims.sub!==this.expectedUid||token.claims.aud!==project)fail();}
  async transaction(fn){
