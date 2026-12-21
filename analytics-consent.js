@@ -90,7 +90,7 @@
     choice=next;
     if (persist) {try {localStorage.setItem(KEY,JSON.stringify({version:1,choice:next,time:Date.now()}));} catch {}}
     if(next==='accepted') start();
-    else {window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();}
+    else {window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();try{sessionStorage.removeItem('lakehouse-payment-checkout-v1');}catch{}}
     if(banner) banner.hidden=true;
     if(returnFocus) {returnFocus.focus();returnFocus=null;}
     if(next==='accepted') window.dispatchEvent(new Event('lakehouse-analytics-ready'));
@@ -202,14 +202,23 @@
       else if(u.origin===location.origin && /^\/(en\/booking\/|sv\/boka\/|de\/buchen\/|nl\/boeken\/|fr\/reservation\/|booking\.html)$/.test(u.pathname)){event='booking_click';kind='booking';}
       if(event==='booking_click')track('click_check_availability',{destination:'booking'});
       if(event==='airbnb_click')track('click_airbnb',{destination:'airbnb'});
-      if(event)track(event,{destination:kind,placement:target.closest('footer')?'footer':target.closest('nav')?'navigation':target.classList.contains('whatsapp-float')?'floating':'content'});
+      if(event)track(event,{destination:kind,placement:target.hasAttribute('data-lhd-sticky-booking')?'floating_booking':target.closest('footer')?'footer':target.closest('nav')?'navigation':target.classList.contains('whatsapp-float')?'floating':'content'});
     });
     window.addEventListener('storage',e=>{if(e.key===INTERNAL){excluded=e.newValue==='1';apply(read(),false);}if(e.key===KEY){apply(read(),false);if(!choice)show();}});
     window.addEventListener('site-language-change',render);
     window.addEventListener('lakehouse-calendar-month-viewed',e=>trackCalendar(e,'view_calendar_month'));
     window.addEventListener('lakehouse-calendar-date-selected',e=>trackCalendar(e,'select_calendar_date'));
     window.addEventListener('lakehouse-booking-dates-selected',e=>trackCalendar(e,'select_booking_dates'));
-    window.addEventListener('lakehouse-booking-start',()=>track('start_booking_request',{placement:'booking_form'}));
+    window.addEventListener('lakehouse-booking-start',e=>{const sent=track('start_booking_request',{placement:'booking_form'});if(e.detail)e.detail.sent=Boolean(sent);});
+    const paymentEvents=Object.freeze({
+      'lakehouse-payment-quote':'booking_quote_verified',
+      'lakehouse-payment-checkout-open':'booking_checkout_opened',
+      'lakehouse-payment-returned':'booking_payment_returned',
+      'lakehouse-payment-cancelled':'booking_payment_cancelled'
+    });
+    for(const [type,name] of Object.entries(paymentEvents)){
+      window.addEventListener(type,e=>{const sent=track(name,{placement:'secure_booking',page_location:location.origin+location.pathname,page_referrer:referrer});if(e.detail)e.detail.sent=Boolean(sent);});
+    }
     window.addEventListener('lakehouse-booking-received',()=>track('submit_booking_request',{placement:'booking_form',delivery_method:'web3forms',delivery_status:'received'}));
     window.addEventListener('lakehouse-booking-submit',()=>track('booking_request_email_handoff',{placement:'booking_form',delivery_method:'email_app',delivery_status:'handoff'}));
     window.addEventListener('lakehouse-contact-intent',()=>track('contact_click',{destination:'email',placement:'booking_form'}));

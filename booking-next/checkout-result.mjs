@@ -11,4 +11,18 @@ if(typeof document!=='undefined'){
  const state=document.body.dataset.state;
  const render=()=>{const copy=resultCopy(state,choose.value);document.documentElement.lang=choose.value;document.getElementById('title').textContent=copy[0];document.getElementById('message').textContent=copy[1];document.getElementById('return').textContent=copy[2];};
  choose.value=Object.hasOwn(labels,selected)?selected:'en';choose.addEventListener('change',render);render();
+ // Count a return only after a consented, real-mode checkout opened in this tab.
+ // This is a browser journey signal, not verification of a payment or booking.
+ try{
+  const marker='lakehouse-payment-checkout-v1',stamp=Number(sessionStorage.getItem(marker));sessionStorage.removeItem(marker);
+  const preference=JSON.parse(localStorage.getItem('lakehouse-consent-v1')||'null');
+  const current=Date.now(),valid=Number.isFinite(stamp)&&stamp>0&&stamp<=current&&current-stamp<2*60*60*1000;
+  const consent=preference?.version===1&&preference.choice==='accepted'&&preference.time<=current&&current-preference.time<180*86400000&&localStorage.getItem('lakehouse-analytics-excluded')!=='1';
+  if(valid&&consent&&['return','cancel'].includes(state)){
+   const event=state==='return'?'lakehouse-payment-returned':'lakehouse-payment-cancelled';
+   window.addEventListener('lakehouse-analytics-ready',()=>window.dispatchEvent(new CustomEvent(event)),{once:true});
+   const tag=document.createElement('script');tag.src='/analytics-consent.js?v=20261221-booking-funnel';tag.async=true;document.head.append(tag);
+  }
+ }catch{/* No tracking without storage and consent. */}
+
 }
