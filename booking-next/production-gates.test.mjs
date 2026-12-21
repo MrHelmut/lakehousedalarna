@@ -8,6 +8,9 @@ test('public launch is closed by default; live Stripe events still route for rec
  assert.deepEqual(called,[]);assert.equal((await closed({path:'/stripe/webhook'})).status,200);
  const ownerOnly=gatePublicBooking(router,{ownerEnabled:true});assert.equal((await ownerOnly({path:'/start'})).status,503);assert.equal((await ownerOnly({path:'/owner/requests'})).status,200);
  const launched=gatePublicBooking(router,{guestEnabled:true,ownerEnabled:true});assert.equal((await launched({path:'/start'})).status,200);
+ const readOnly=gatePublicBooking(router,{quoteEnabled:true,ownerReadEnabled:true});
+ for(const path of ['/quote','/owner/requests','/stripe/webhook'])assert.equal((await readOnly({path})).status,200);
+ for(const path of ['/start','/owner/approve','/owner/decline','/owner/unknown'])assert.equal((await readOnly({path})).status,503);
 });
 test('private endpoints accept only empty JSON object on their exact route',async()=>{
  let count=0;const handler=makePrivateEndpoint({path:'/preflight',run:async()=>{count++;return {status:200,body:{verified:true}};}});
