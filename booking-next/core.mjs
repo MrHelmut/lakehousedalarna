@@ -87,8 +87,9 @@ function details(input) {
 // All state changes are serialized by Store.transaction. No calls to Stripe inside
 // that transaction: remote operations are idempotent and ambiguous results stay blocked.
 export class BookingFlow {
-  constructor({store,stripe,pricing,calendar,now=()=>Date.now(),termsVersion='sandbox-v1'}) {
-    Object.assign(this,{store,stripe,pricing,calendar,now,termsVersion});
+  constructor({store,stripe,pricing,calendar,now=()=>Date.now(),termsVersion='sandbox-v1',mode='test',releaseEnabled=false}) {
+    if(!['test','live'].includes(mode)||(mode==='live'&&(releaseEnabled!==true||stripe?.mode!=='live'||store?.productionScope!==true||termsVersion==='sandbox-v1')))throw Error('Explicit production release configuration required');
+    Object.assign(this,{store,stripe,pricing,calendar,now,termsVersion,mode});
   }
   async quote(input) {
     const q=quote(input,this.pricing,this.now());
@@ -120,7 +121,7 @@ export class BookingFlow {
     }
   }
   verify(r,p) {
-    if(!p||p.id!==r.paymentId&&r.paymentId||p.bookingId!==r.id||p.amount!==r.deposit||p.currency!=='sek'||p.captureMethod!=='manual'||p.livemode!==false) fail('payment_mismatch','Payment identifier, amount, mode or currency does not match');
+    if(!p||p.id!==r.paymentId&&r.paymentId||p.bookingId!==r.id||p.amount!==r.deposit||p.currency!=='sek'||p.captureMethod!=='manual'||p.livemode!==(this.mode==='live')) fail('payment_mismatch','Payment identifier, amount, mode or currency does not match');
   }
   async checkoutCompleted(id,sessionId) {
     const r=await this.store.transaction(tx=>tx.get(id));
