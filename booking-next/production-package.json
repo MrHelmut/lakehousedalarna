@@ -6,7 +6,8 @@
   "engines": {"node":"22"},
   "dependencies": {
     "@google-cloud/functions-framework":"5.0.5",
-    "firebase":"12.19.0",
+    "firebase":"13.5.1",
     "firebase-admin":"14.7.0"
-  }
+  },
+  "overrides":{"cloudevents":{"uuid":"11.1.1"}}
 }
