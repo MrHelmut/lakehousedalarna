@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { checkoutMethods, authorizationWindow } from './stripe-authorization.mjs';
 
 // Strictly test-mode only. Never accept or log card data, secret keys or webhook bodies.
 export class StripeSandbox {
-  constructor({key,accountId,successUrl,cancelUrl,fetcher=fetch}) {
+  constructor({key,accountId,successUrl,cancelUrl,fetcher=fetch,methods=['card']}) {
     if(!/^sk_test_/.test(key||'')||!/^acct_[A-Za-z0-9]+$/.test(accountId||'')) throw Error('A Stripe test key and expected account ID are required');
     for(const url of [successUrl,cancelUrl])if(!/^https:\/\//.test(url))throw Error('Use HTTPS staging callback URLs');
-    Object.assign(this,{key,accountId,successUrl,cancelUrl,fetcher});
+    checkoutMethods(methods);
+    Object.assign(this,{key,accountId,successUrl,cancelUrl,fetcher,methods:Object.freeze([...methods])});
   }
   async request(path,fields,idempotencyKey) {
     const headers={Authorization:'Bearer '+this.key,'Stripe-Version':'2025-02-24.acacia'};
@@ -28,7 +30,7 @@ export class StripeSandbox {
   async create(r) {
     await this.verifyAccount();
     return this.request('checkout/sessions',{
-      mode:'payment','payment_method_types[0]':'card',
+      mode:'payment',...checkoutMethods(this.methods),
       'line_items[0][price_data][currency]':'sek',
       'line_items[0][price_data][unit_amount]':String(r.deposit),
       'line_items[0][price_data][product_data][name]':'Lake House Dalarna — booking deposit (25%)',
@@ -53,9 +55,8 @@ export class StripeSandbox {
   }
   normalize(obj) {
     return {id:obj.id,bookingId:obj.metadata?.booking_id,status:obj.status,currency:obj.currency,
-      amount:obj.amount,amountReceived:obj.amount_received,captureMethod:obj.capture_method,
-      captureBefore:Number(obj.latest_charge?.payment_method_details?.card?.capture_before)*1000,
-      authorizedAt:Number(obj.latest_charge?.created)*1000,livemode:obj.livemode};
+      amount:obj.amount,amountReceived:obj.amount_received,amountCapturable:obj.amount_capturable,captureMethod:obj.capture_method,
+      ...authorizationWindow(obj,this.methods),livemode:obj.livemode};
   }
   async capture(id,amount,key) {
     await this.verifyAccount();
@@ -93,7 +94,7 @@ export class FakeStripe {
     const session=this.sessions.get(id);
     if(!session||session.status!=='open'||session.expiresAt<=this.now())throw Error('Checkout unavailable');
     session.status='complete';
-    const p=this.payments.get(session.paymentId);p.status='requires_capture';p.captureBefore=this.now()+7*86400000;p.authorizedAt=this.now();
+    const p=this.payments.get(session.paymentId);p.status='requires_capture';p.amountCapturable=p.amount;p.captureBefore=this.now()+7*86400000;p.authorizedAt=this.now();
     return structuredClone(p);
   }
   async sessionStatus(id) {
