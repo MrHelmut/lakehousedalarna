@@ -25,6 +25,32 @@ service cloud.firestore {
   // NOT deployable until exact UIDs are approved and emulator tests pass.
   function paymentBackend() { return request.auth != null && request.auth.uid=='__BOOKING_BACKEND_UID_NOT_SET__' && request.auth.token.booking_backend==true; }
   function paymentMailer() { return request.auth != null && request.auth.uid=='__BOOKING_MAILER_UID_NOT_SET__' && request.auth.token.booking_mailer==true; }
+  // Fixed, non-personal quota records. Only the exact scoped booking identity.
+  function quotaLimit(id, d) {
+   return d.dailyCount <= (id=='quote' ? 2000 : id=='start' ? 50 : 600)
+    && d.minuteCount <= (id=='quote' ? 60 : id=='start' ? 5 : 30);
+  }
+  function quotaData(id,d) {
+   let nowMillis=request.time.toMillis();
+   return id in ['quote','start','owner']
+    && d.keys().hasOnly(['dayStart','minuteStart','dailyCount','minuteCount'])
+    && d.dayStart is int && d.minuteStart is int && d.dailyCount is int && d.minuteCount is int
+    && d.dayStart>=0 && d.dayStart%86400000==0 && d.dayStart<=nowMillis && nowMillis<d.dayStart+86400000
+    && d.minuteStart>=d.dayStart && d.minuteStart%60000==0 && d.minuteStart<=nowMillis && nowMillis<d.minuteStart+60000
+    && d.dailyCount>0 && d.minuteCount>0 && d.minuteCount<=d.dailyCount && quotaLimit(id,d);
+  }
+  function quotaNext(old,d) {
+   return d.dayStart>=old.dayStart && d.minuteStart>=old.minuteStart
+    && d.dailyCount==(d.dayStart==old.dayStart ? old.dailyCount+1 : 1)
+    && d.minuteCount==(d.minuteStart==old.minuteStart ? old.minuteCount+1 : 1);
+  }
+  match /bookingNextLimits/{id} {
+   allow get: if paymentBackend() && id in ['quote','start','owner'];
+   allow create: if paymentBackend() && quotaData(id,request.resource.data)
+    && request.resource.data.dailyCount==1 && request.resource.data.minuteCount==1;
+   allow update: if paymentBackend() && quotaData(id,request.resource.data)
+    && quotaNext(resource.data,request.resource.data);
+  }
   function lockPath() { return /databases/$(database)/documents/ownerBookingLocks/main; }
   function lockNext(d) {
    return d.keys().hasOnly(['revision']) && d.revision is int && d.revision==(exists(lockPath()) ? get(lockPath()).data.revision+1 : 1);
