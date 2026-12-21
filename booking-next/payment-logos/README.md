@@ -1,0 +1,1 @@
+Payment brand-mark artwork from https://github.com/payrexx/payment-logos (CC0 1.0; icons are offered for commercial use). Brand names and marks remain the property of their respective owners. These files identify the payment processor and supported payment methods; checkout determines actual availability. Artwork is served locally, with no external tracking or asset requests.
