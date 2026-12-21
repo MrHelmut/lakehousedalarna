@@ -1,5 +1,5 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
-import {authorizationWindow} from './stripe-authorization.mjs';
+import {authorizationWindow,checkoutMethods} from './stripe-authorization.mjs';
 // Never provisioned or activated by this module. A restricted live key, known
 // Stripe account and explicit release flag are required and supplied at runtime.
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -8,9 +8,10 @@ const fail=()=>{throw Error('Production Stripe verification failed');};
 const allowedOrigins=new Set(['https://lakehousedalarna.com','https://www.lakehousedalarna.com']);
 function callback(url){const u=new URL(url);if(!allowedOrigins.has(u.origin)||u.username||u.password||u.search||u.hash)fail();return u.href;}
 export class StripeLiveCandidate {
- constructor({key,accountId,successUrl,cancelUrl,fetcher=fetch,releaseEnabled=false}){
+ constructor({key,accountId,successUrl,cancelUrl,fetcher=fetch,releaseEnabled=false,verifiedMethods=['card']}){
   if(releaseEnabled!==true||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^acct_[A-Za-z0-9]+$/.test(accountId||''))fail();
-  Object.assign(this,{key,accountId,successUrl:callback(successUrl),cancelUrl:callback(cancelUrl),fetcher,mode:'live'});
+  checkoutMethods(verifiedMethods);
+  Object.assign(this,{key,accountId,successUrl:callback(successUrl),cancelUrl:callback(cancelUrl),fetcher,mode:'live',methods:Object.freeze([...verifiedMethods])});
  }
  async request(path,fields,idempotencyKey){
   const headers={Authorization:'Bearer '+this.key,'Stripe-Version':'2025-02-24.acacia'};
@@ -21,12 +22,12 @@ export class StripeLiveCandidate {
  async verifyAccount(){const a=await this.request('account');if(a.id!==this.accountId||a.charges_enabled!==true)fail();}
  async create(r){
   if(!uuid.test(r?.id)||!Number.isSafeInteger(r.deposit)||r.deposit<=0||r.currency!=='sek'||!Number.isFinite(r.checkoutExpiresAt)||r.status!=='creating_checkout')fail();await this.verifyAccount();
-  const x=await this.request('checkout/sessions',{mode:'payment','payment_method_types[0]':'card','line_items[0][price_data][currency]':'sek','line_items[0][price_data][unit_amount]':String(r.deposit),'line_items[0][price_data][product_data][name]':'Lake House Dalarna - booking deposit (25%)','line_items[0][quantity]':'1','payment_intent_data[capture_method]':'manual','payment_intent_data[metadata][booking_id]':r.id,'metadata[booking_id]':r.id,client_reference_id:r.id,customer_email:r.guest.email,expires_at:String(Math.floor(r.checkoutExpiresAt/1000)),success_url:this.successUrl,cancel_url:this.cancelUrl},'checkout-'+r.id);
-  const u=new URL(x.url);if(!session.test(x.id)||u.origin!=='https://checkout.stripe.com'||u.username||u.password||u.pathname!=='/c/pay/'+x.id)fail();return {id:x.id,url:u.href};
+  const x=await this.request('checkout/sessions',{mode:'payment',...checkoutMethods(this.methods),'line_items[0][price_data][currency]':'sek','line_items[0][price_data][unit_amount]':String(r.deposit),'line_items[0][price_data][product_data][name]':'Lake House Dalarna - booking deposit (25%)','line_items[0][quantity]':'1','payment_intent_data[capture_method]':'manual','payment_intent_data[metadata][booking_id]':r.id,'metadata[booking_id]':r.id,client_reference_id:r.id,customer_email:r.guest.email,expires_at:String(Math.floor(r.checkoutExpiresAt/1000)),success_url:this.successUrl,cancel_url:this.cancelUrl},'checkout-'+r.id);
+  const u=new URL(x.url);if(!session.test(x.id)||u.origin!=='https://checkout.stripe.com'||u.username||u.password||!['/c/pay/'+x.id,'/g/pay/'+x.id].includes(u.pathname))fail();return {id:x.id,url:u.href};
  }
  async sessionStatus(id){if(!session.test(id))fail();const x=await this.request('checkout/sessions/'+encodeURIComponent(id));if(x.id!==id)fail();return x;}
  async retrieveSession(id){const x=await this.sessionStatus(id);if(x.status!=='complete'||!pi.test(x.payment_intent)||!uuid.test(x.metadata?.booking_id)||x.client_reference_id!==x.metadata.booking_id)fail();const p=await this.retrievePayment(x.payment_intent);if(p.bookingId!==x.metadata.booking_id)fail();return p;}
- normalize(x){if(!pi.test(x.id)||!uuid.test(x.metadata?.booking_id)||x.livemode!==true)fail();return {id:x.id,bookingId:x.metadata.booking_id,status:x.status,currency:x.currency,amount:x.amount,amountReceived:x.amount_received,amountCapturable:x.amount_capturable,captureMethod:x.capture_method,...authorizationWindow(x,['card']),livemode:true};}
+ normalize(x){if(!pi.test(x.id)||!uuid.test(x.metadata?.booking_id)||x.livemode!==true)fail();return {id:x.id,bookingId:x.metadata.booking_id,status:x.status,currency:x.currency,amount:x.amount,amountReceived:x.amount_received,amountCapturable:x.amount_capturable,captureMethod:x.capture_method,...authorizationWindow(x,this.methods),livemode:true};}
  async retrievePayment(id){if(!pi.test(id))fail();const p=this.normalize(await this.request('payment_intents/'+encodeURIComponent(id)+'?expand%5B%5D=latest_charge'));if(p.id!==id)fail();return p;}
  async capture(id,amount,key){if(!pi.test(id)||!Number.isSafeInteger(amount)||amount<=0||!/^capture-[a-f0-9-]{36}$/.test(key))fail();await this.verifyAccount();const before=await this.retrievePayment(id);if(key!=='capture-'+before.bookingId||before.status!=='requires_capture'||before.amount!==amount||before.currency!=='sek'||before.captureMethod!=='manual')fail();const p=this.normalize(await this.request('payment_intents/'+encodeURIComponent(id)+'/capture',{amount_to_capture:String(amount)},key));if(p.id!==id||p.bookingId!==before.bookingId)fail();return p;}
  async cancel(id,key){if(!pi.test(id)||!/^cancel-[a-f0-9-]{36}$/.test(key))fail();await this.verifyAccount();const before=await this.retrievePayment(id);if(key!=='cancel-'+before.bookingId||before.status!=='requires_capture'||before.currency!=='sek'||before.captureMethod!=='manual')fail();const p=this.normalize(await this.request('payment_intents/'+encodeURIComponent(id)+'/cancel',{cancellation_reason:'requested_by_customer'},key));if(p.id!==id||p.bookingId!==before.bookingId)fail();return p;}
