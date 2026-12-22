@@ -271,7 +271,7 @@ function getNightPrice(date, guests = "", stayNights = 0) {
     if (key < pricing.firstDate || key > pricing.lastDate) return null;
     const base = pricing.nightlyPrices[key.slice(0, 7)]?.[date.getDate() - 1];
     if (!Number.isFinite(base)) return null;
-    const extraGuests = Math.max(0, (Number(guests) || 1) - pricing.includedGuests);
+    const extraGuests = skiWeekendNight(key) ? 0 : Math.max(0, (Number(guests) || 1) - pricing.includedGuests);
     const vmNight = key >= "2027-02-24" && key < "2027-03-10";
     const excluded = pricing.monthlyDiscountExclusions.some(range => key >= range.start && key < range.end);
     const rate = stayNights >= 28 && (vmNight || !excluded) ? pricing.monthlyDiscount
@@ -294,11 +294,31 @@ function skiNight(key) { return key >= "2027-01-04" && key < "2027-01-24"; }
 function skiWeekendNight(key) { return key >= "2027-01-07" && key < "2027-01-10"; }
 function skiRate(cents, percentage = 15) { return Math.round(cents * percentage / 100); }
 const skiWeekendCopy = {
-    sv: ["Kanonerbjudande 7–10 januari: 20 % rabatt på boendet!", "Minst två nätter. 20 % på nätterna 7–9 januari; övriga kampanjnätter 15 %."],
-    en: ["Special ski weekend 7–10 January: 20% off accommodation!", "Minimum two nights. 20% off nights 7–9 January; 15% off other campaign nights."],
-    de: ["Skiwochenende 7.–10. Januar: 20 % Rabatt auf die Unterkunft!", "Mindestens zwei Nächte. 20 % vom 7. bis 9. Januar; sonst 15 % in der Aktion."],
-    fr: ["Offre spéciale du 7 au 10 janvier : 20 % de remise sur l’hébergement !", "Deux nuits minimum. 20 % sur les nuits du 7 au 9 janvier ; 15 % sur les autres nuits de l’offre."],
-    nl: ["Topaanbieding 7–10 januari: 20% korting op je verblijf!", "Minimaal twee nachten. 20% op de nachten 7–9 januari; 15% op de overige actienachten."]
+  "sv": [
+    "Kanonerbjudande 7–10 januari: 20 % rabatt på boendet och inget persontillägg för upp till 6 gäster!",
+    "Minst två nätter. Inget persontillägg för nätterna 7–9 januari; ordinarie städ- och sängklädesavgifter gäller.",
+    "Tre nätter för 6 gäster: 9 430 kr inklusive städning och sängkläder."
+  ],
+  "en": [
+    "Special ski weekend 7–10 January: 20% off accommodation and no extra guest fee for up to 6 guests!",
+    "Minimum two nights. No extra guest fee for nights 7–9 January; regular cleaning and linen fees apply.",
+    "Three nights for 6 guests: SEK 9,430 including cleaning and bed linen."
+  ],
+  "de": [
+    "Skiwochenende 7.–10. Januar: 20 % Rabatt auf die Unterkunft und kein Personenaufschlag für bis zu 6 Gäste!",
+    "Mindestens zwei Nächte. Kein Personenaufschlag für die Nächte 7.–9. Januar; reguläre Reinigungs- und Bettwäschegebühren.",
+    "Drei Nächte für 6 Gäste: 9.430 SEK inklusive Reinigung und Bettwäsche."
+  ],
+  "fr": [
+    "Offre spéciale du 7 au 10 janvier : 20 % de remise sur l’hébergement et aucun supplément jusqu’à 6 personnes !",
+    "Deux nuits minimum. Aucun supplément par personne pour les nuits du 7 au 9 janvier ; ménage et linge au tarif habituel.",
+    "Trois nuits pour 6 personnes : 9 430 SEK, ménage et linge de lit inclus."
+  ],
+  "nl": [
+    "Topaanbieding 7–10 januari: 20% korting op je verblijf en geen gastentoeslag voor maximaal 6 gasten!",
+    "Minimaal twee nachten. Geen gastentoeslag voor de nachten 7–9 januari; reguliere schoonmaak- en bedlinnenkosten.",
+    "Drie nachten voor 6 gasten: SEK 9.430 inclusief schoonmaak en bedlinnen."
+  ]
 };
 function skiWeekendAvailable() {
     if (!availabilityLoaded || availabilityLoadFailed) return false;
@@ -319,8 +339,9 @@ function showSkiOffer(show) {
         document.querySelector("#availability").prepend(banner);
     }
     const [title, deal, terms] = skiCopy[currentLanguage()] || skiCopy.en;
-    const [weekendTitle, weekendTerms] = skiWeekendCopy[currentLanguage()] || skiWeekendCopy.en;
-    const weekendText = skiWeekendAvailable() ? '<div class="ski-weekend-special"><strong>'+weekendTitle+'</strong><span>'+weekendTerms+'</span></div>' : "";
+    const [weekendTitle, weekendTerms, weekendExample] = skiWeekendCopy[currentLanguage()] || skiWeekendCopy.en;
+    const fullWeekendAvailable = toDateKey(new Date()) <= "2027-01-07" && !hasUnavailableBetween("2027-01-07","2027-01-10");
+    const weekendText = skiWeekendAvailable() ? '<div class="ski-weekend-special"><strong>'+weekendTitle+'</strong><span>'+weekendTerms+'</span>'+(fullWeekendAvailable ? '<span>'+weekendExample+'</span>' : '')+'</div>' : "";
     banner.innerHTML = '<div class="ski-pair"><img alt="" src="/ski-alpine.webp"><img alt="" src="/ski-nordic.webp"></div><div>'+weekendText+'<b>'+title+'</b><strong>'+deal+'</strong>'+terms+'</div>';
 }
 
@@ -518,7 +539,7 @@ function updateSummary() {
         summaryStatus.textContent = tr("Choose number of guests");
         priceEstimate.textContent = tr("Choose number of guests");
         priceDetails.textContent = tr("Select the number of guests to calculate the estimated price.");
-        seasonNote.textContent = tr("The first guest is included. Each additional guest costs 239 SEK per night.");
+        seasonNote.textContent = checkIn < "2027-01-10" && checkOut > "2027-01-07" ? ((skiWeekendCopy[currentLanguage()] || skiWeekendCopy.en)[1]) : tr("The first guest is included. Each additional guest costs 239 SEK per night.");
         return;
     }
 
@@ -986,4 +1007,5 @@ updateCalendarStatus();
 renderCalendar();
 updateSummary();
 loadAvailability();
+
 
