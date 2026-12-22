@@ -52,7 +52,7 @@
   const form=document.querySelector('[data-booking-request-form]');
   const continueLink=document.querySelector('[data-send-request-link]');
   const pricePanel=document.querySelector('.price-panel');
-  if(!form||!continueLink||!pricePanel)return;
+  if(!form||!continueLink||!pricePanel||form.classList.contains('lhd-journey'))return;
   pricePanel.id=pricePanel.id||'lhd-price-panel';
   const bar=sticky.closest('.lhd-sticky-booking');
   const original=sticky.textContent.trim();

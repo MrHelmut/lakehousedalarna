@@ -1,0 +1,79 @@
+/* Booking journey: enhance existing controls, never replace price or payment logic. */
+.lhd-journey-active .booking-steps[hidden],.lhd-journey [hidden]{display:none!important}
+.lhd-journey-active .lhd-journey-layout{grid-template-columns:minmax(0,1fr);gap:22px}
+.booking-page .request-form.lhd-journey{display:block;min-width:0;padding:0!important;background:transparent;border:0;box-shadow:none;border-radius:0}
+.booking-page .lhd-journey-layout .lhd-journey-header{max-width:1180px;margin:0 auto 20px;scroll-margin-top:calc(var(--mobile-nav-height,76px) + 12px)}
+.lhd-journey .lhd-journey-heading{color:#143042;font-size:clamp(26px,4vw,36px);margin:0 0 15px}
+.lhd-journey-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:0}
+.lhd-journey-progress li{min-width:0}
+.lhd-step-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;width:100%;padding:8px;border:1px solid #d5dad3;border-radius:10px;background:#fff;color:#143042;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.lhd-step-tab:disabled{opacity:.64;cursor:default}
+.lhd-step-tab.is-current{background:#143042;color:#fff;border-color:#143042}
+.lhd-step-tab.is-complete{border-color:#b7955e}
+.lhd-step-number{border:1px solid currentColor;border-radius:50%;width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center;line-height:1;font-size:13px;font-weight:700}
+.lhd-stage{min-width:0}
+.lhd-stage-dates{display:grid;gap:24px;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);align-items:start}
+.lhd-journey .availability-panel,.lhd-journey .price-panel{min-width:0}
+.lhd-early-methods{margin:8px 0 16px}
+.lhd-early-methods p{font-size:13px;line-height:1.35;color:#344d54;margin:0 0 6px;font-weight:600}
+.lhd-early-methods>div{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px!important;max-width:365px}
+.lhd-early-methods img{width:100%!important;height:34px!important}
+.lhd-party-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.lhd-party-grid label{min-width:0}
+.lhd-party-grid input,.lhd-party-grid select{width:100%;min-width:0;box-sizing:border-box}
+.lhd-stage-card{max-width:740px;margin:auto;background:#fff;border:1px solid rgba(20,48,66,.08);border-radius:20px;box-shadow:var(--shadow);padding:clamp(16px,4vw,38px)}
+.lhd-stage-card h2{color:#143042;margin:0 0 12px}
+.lhd-stage-card .request-selection{margin:12px 0 16px}
+.lhd-journey-note{color:#52605b;font-size:14px;line-height:1.5;margin:8px 0 12px}
+.lhd-purpose-title{font-weight:600;margin:18px 0 8px}
+.lhd-purpose-chips{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
+.lhd-purpose-chip,.lhd-back{font:inherit;font-size:14px;line-height:1.3;min-height:44px;padding:8px 13px;border:1px solid #c8d0ca;border-radius:9px;background:#fff;color:#143042;cursor:pointer}
+.lhd-purpose-chip[aria-pressed=true]{background:#e8eee8;border-color:#587568;color:#1b3e31;font-weight:600}
+.lhd-stage-nav,.lhd-edit-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:18px 0 4px}
+.lhd-stage-nav .lhd-next{flex:1;margin:0}
+.lhd-edit-actions{margin-top:8px}
+.lhd-review-details,.lhd-verified-prices{display:grid;gap:0;margin:12px 0}
+.lhd-review-details>div,.lhd-verified-prices>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-bottom:1px solid #eaeee9;font-size:14px}
+.lhd-review-details>div strong,.lhd-verified-prices>div strong{white-space:nowrap;text-align:right}
+.lhd-verified-prices>div:first-child{font-size:16px;font-weight:700}
+.lhd-verified-prices>div:nth-child(2){background:#f1f5ef;border-radius:8px;color:#213d31;padding:10px}
+.lhd-journey .secure-booking-panel{background:#f9faf7;border:1px solid #b6c8b7!important;padding:18px!important;margin-top:18px!important}
+.lhd-journey .secure-booking-panel>strong{display:block;font-size:19px;color:#143042;margin:0 0 5px}
+.lhd-journey .secure-booking-panel>p{font-size:14px;line-height:1.55}
+.lhd-journey .secure-booking-panel [data-lhd-payment-action],.lhd-journey .request-submit{width:100%;white-space:normal;line-height:1.35;min-height:52px}
+.lhd-journey .secure-booking-panel:has([data-lhd-payment-review]:not([hidden])) [data-lhd-quote]{font-size:13px;min-height:38px;padding:6px 12px;color:#143042;background:transparent;border:1px solid #aeb9af;margin:5px 0}
+.lhd-or{display:flex;align-items:center;gap:10px;color:#66736c;font-size:13px;margin:16px 0}
+.lhd-or:before,.lhd-or:after{content:'';height:1px;flex:1;background:#e1e7e1}
+.lhd-ordinary .request-submit{background:white;border:1px solid #ab946e;color:#143042;box-shadow:none;font-weight:600;margin:0}
+.lhd-ordinary .request-submit:hover{background:#f5f0e7;color:#143042}
+.lhd-terms-dialog{width:min(720px,calc(100% - 24px));height:min(640px,86dvh);max-height:86dvh;border:1px solid #c9d0c8;border-radius:14px;padding:0;color:#143042;overflow:hidden}
+.lhd-terms-dialog[open]{display:flex;flex-direction:column}
+.lhd-terms-dialog::backdrop{background:#182c30a0}
+.lhd-terms-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}
+.lhd-terms-top h2{font-size:18px;margin:0;line-height:1.3}
+.lhd-terms-dialog iframe{flex:1;width:100%;min-height:0;border:0;border-top:1px solid #ddd}
+@media(max-width:760px){
+ .booking-page .lhd-journey-layout .lhd-journey-header{margin:0 0 12px}
+ .lhd-journey .lhd-journey-heading{font-size:24px;margin:0 0 10px}
+ .lhd-step-tab{min-height:54px;font-size:12px;gap:4px;padding:6px 3px;line-height:1.2}
+ .lhd-step-number{width:22px;height:22px;flex-basis:22px;font-size:11px}
+ .lhd-stage-dates{grid-template-columns:minmax(0,1fr);gap:14px}
+ .booking-page .lhd-stage-card{padding:16px 13px;border-radius:16px}
+ .lhd-early-methods{margin:6px 0 9px}
+ .lhd-early-methods p{font-size:12px;margin-bottom:5px}
+ .lhd-party-grid{gap:9px}
+ .booking-page .lhd-journey .lhd-stage-card .form-grid{margin:13px 0 10px}
+ .lhd-journey .secure-booking-panel{padding:12px!important}
+ .booking-page.lhd-journey-active .lhd-sticky-booking:not([data-journey-step="0"]){display:none!important}
+ .lhd-stage-nav .lhd-next{min-width:165px}
+ .lhd-review-details>div,.lhd-verified-prices>div{font-size:13px}
+}
+@media(max-width:355px){.lhd-step-tab{flex-direction:column;min-height:62px;gap:4px}}
+
+.lhd-journey .price-panel .price-lines>div{padding:9px 0}
+.lhd-journey .price-panel .price-lines>div:has([data-summary-guests],[data-summary-season]){display:none}
+.lhd-journey .price-panel .trust-list{margin:12px 0 16px}
+.lhd-journey .price-panel [data-send-request-link][aria-disabled="false"],.lhd-journey .lhd-next,.lhd-journey .secure-booking-panel [data-lhd-payment-action]:not(:disabled){background:#c3a36a;color:#143042;border:1px solid #aa8d57;text-shadow:none}
+.lhd-journey .secure-booking-panel [data-lhd-payment-action]:disabled{color:#53605b;background:#e4e6df;border-color:#d4d8cf;opacity:1}
+.lhd-journey:has([data-lhd-checkout-busy="true"]) :is(.lhd-edit-actions,.lhd-journey-progress,.lhd-ordinary),.lhd-journey.lhd-ordinary-sending :is(.lhd-edit-actions,.lhd-journey-progress,.secure-booking-panel),.lhd-journey.lhd-ordinary-done :is(.lhd-edit-actions,.lhd-journey-progress,.secure-booking-panel,.lhd-ordinary){opacity:.6;pointer-events:none}
+.lhd-journey.lhd-ordinary-done .lhd-or,.lhd-journey.lhd-ordinary-done .secure-booking-panel{display:none}
