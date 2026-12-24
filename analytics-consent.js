@@ -3,7 +3,7 @@
   'use strict';
   if (window.lakeConsent) return;
   if (/^\/(?:index\.html|house\.html|booking\.html)?$/.test(location.pathname)) return;
-  const ID = 'G-MN82629B7R', KEY = 'lakehouse-consent-v1', AGE = 180 * 86400000;
+  const ID = 'G-MN82629B7R', KEY = 'lakehouse-consent-v2', AGE = 180 * 86400000;
   const INTERNAL='lakehouse-analytics-excluded';
   const CITY_KEY='lakehouse-campaign-city-v1', CITY_AGE=2*60*60*1000;
   const approvedCity=value=>['gavle','vasteras'].includes(value)?value:'';
@@ -43,18 +43,18 @@
   const isExcluded=()=>{try{return localStorage.getItem(INTERNAL)==='1'||excluded;}catch{return excluded;}};
   const denied = {analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'};
   const words = {
-    fr: {"title": "Votre confidentialité", "text": "Avec votre accord, nous utilisons les cookies Google Analytics pour comprendre comment les visiteurs utilisent notre site et l’améliorer.", "accept": "Accepter", "decline": "Refuser", "settings": "Paramètres des cookies", "policy": "Confidentialité et cookies", "close": "Fermer", "mapTitle": "Découvrir le lac Rogsjön", "map": "Afficher la carte", "mapText": "Google reçoit votre adresse IP et peut utiliser des cookies lorsque vous ouvrez la carte.", "mapOff": "Masquer la carte Google"},
-    nl: {"title": "Uw privacy", "text": "Met uw toestemming gebruiken we Google Analytics-cookies om te begrijpen hoe bezoekers onze website gebruiken en deze te verbeteren.", "accept": "Accepteren", "decline": "Weigeren", "settings": "Cookie-instellingen", "policy": "Privacy en cookies", "close": "Sluiten", "mapTitle": "Ontdek het Rogsjönmeer", "map": "Kaart tonen", "mapText": "Google ontvangt uw IP-adres en kan cookies gebruiken wanneer u de kaart opent.", "mapOff": "Google-kaart verbergen"},
-    en: {title:'Your privacy',text:'We use Google Analytics cookies, with your permission, to understand how visitors use our website and help us improve it.',accept:'Accept',decline:'Decline',settings:'Cookie settings',policy:'Privacy & cookies',close:'Close',mapTitle:'Discover Lake Rogsjön',map:'Show map',mapText:'Google receives your IP address and may use cookies when you open the map.',mapOff:'Hide Google map'},
-    sv: {title:'Din integritet',text:'Med ditt samtycke använder vi Google Analytics-cookies för att förstå hur besökare använder webbplatsen och förbättra den.',accept:'Acceptera',decline:'Neka',settings:'Cookieinställningar',policy:'Integritet & cookies',close:'Stäng',mapTitle:'Upptäck Rogsjön',map:'Visa karta',mapText:'Google tar emot din IP-adress och kan använda cookies när du öppnar kartan.',mapOff:'Dölj Google-kartan'},
-    de: {title:'Ihre Privatsphäre',text:'Mit Ihrer Einwilligung verwenden wir Google-Analytics-Cookies, um zu verstehen, wie Besucher unsere Website nutzen, und sie zu verbessern.',accept:'Akzeptieren',decline:'Ablehnen',settings:'Cookie-Einstellungen',policy:'Datenschutz & Cookies',close:'Schließen',mapTitle:'Entdecken Sie den Rogsjön',map:'Karte anzeigen',mapText:'Beim Öffnen der Karte erhält Google Ihre IP-Adresse und kann Cookies verwenden.',mapOff:'Google-Karte ausblenden'}
+    fr: {"title": "Votre confidentialité", "text": "Avec votre accord, Google Analytics mesure les visites et les réservations directes confirmées pour améliorer notre site et nos campagnes.", "accept": "Accepter", "decline": "Refuser", "settings": "Paramètres des cookies", "policy": "Confidentialité et cookies", "close": "Fermer", "mapTitle": "Découvrir le lac Rogsjön", "map": "Afficher la carte", "mapText": "Google reçoit votre adresse IP et peut utiliser des cookies lorsque vous ouvrez la carte.", "mapOff": "Masquer la carte Google"},
+    nl: {"title": "Uw privacy", "text": "Met uw toestemming meet Google Analytics bezoeken en bevestigde directe boekingen om onze website en campagnes te verbeteren.", "accept": "Accepteren", "decline": "Weigeren", "settings": "Cookie-instellingen", "policy": "Privacy en cookies", "close": "Sluiten", "mapTitle": "Ontdek het Rogsjönmeer", "map": "Kaart tonen", "mapText": "Google ontvangt uw IP-adres en kan cookies gebruiken wanneer u de kaart opent.", "mapOff": "Google-kaart verbergen"},
+    en: {title:'Your privacy',text:'With your consent, Google Analytics measures visits and confirmed direct bookings to improve our website and campaigns.',accept:'Accept',decline:'Decline',settings:'Cookie settings',policy:'Privacy & cookies',close:'Close',mapTitle:'Discover Lake Rogsjön',map:'Show map',mapText:'Google receives your IP address and may use cookies when you open the map.',mapOff:'Hide Google map'},
+    sv: {title:'Din integritet',text:'Med ditt samtycke mäter Google Analytics besök och bekräftade direktbokningar för att förbättra webbplatsen och våra kampanjer.',accept:'Acceptera',decline:'Neka',settings:'Cookieinställningar',policy:'Integritet & cookies',close:'Stäng',mapTitle:'Upptäck Rogsjön',map:'Visa karta',mapText:'Google tar emot din IP-adress och kan använda cookies när du öppnar kartan.',mapOff:'Dölj Google-kartan'},
+    de: {title:'Ihre Privatsphäre',text:'Mit Ihrer Einwilligung misst Google Analytics Besuche und bestätigte Direktbuchungen, um unsere Website und Kampagnen zu verbessern.',accept:'Akzeptieren',decline:'Ablehnen',settings:'Cookie-Einstellungen',policy:'Datenschutz & Cookies',close:'Schließen',mapTitle:'Entdecken Sie den Rogsjön',map:'Karte anzeigen',mapText:'Beim Öffnen der Karte erhält Google Ihre IP-Adresse und kann Cookies verwenden.',mapOff:'Google-Karte ausblenden'}
   };
   let choice = null, loaded = false, banner, returnFocus;
   const lang = () => {
     const code=(document.documentElement.dataset?.staticLanguage || document.documentElement.lang).split('-')[0];
     return words[code] ? code : 'en';
   };
-  const read = () => {try {const v=JSON.parse(localStorage.getItem(KEY)); return v && v.version===1 && ['accepted','declined'].includes(v.choice) && v.time<=Date.now() && Date.now()-v.time<AGE ? v.choice:null;} catch {return null;}};
+  const read = () => {try {const v=JSON.parse(localStorage.getItem(KEY)); if(!v){const old=JSON.parse(localStorage.getItem('lakehouse-consent-v1'));if(old?.choice==='declined'&&old.time<=Date.now()&&Date.now()-old.time<AGE)return 'declined';} return v && v.version===2 && ['accepted','declined'].includes(v.choice) && v.time<=Date.now() && Date.now()-v.time<AGE ? v.choice:null;} catch {return null;}};
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
   window['ga-disable-'+ID] = true;
@@ -68,8 +68,54 @@
       });
     });
   }
+
+  // Optional consented bridge; disabled in the payment client until the backend is ready.
+  const REVOKE_KEY='lakehouse-confirmation-revoke-v2', REVOKE_AGE=26*60*60*1000;
+  let revoking=false;
+  function tokens(){
+    try{
+      const data=JSON.parse(localStorage.getItem(REVOKE_KEY)||'[]');
+      return Array.isArray(data)?data.filter(v=>v&&typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)&&Number.isSafeInteger(v.time)&&v.time<=Date.now()&&Date.now()-v.time<REVOKE_AGE).slice(0,20):[];
+    }catch{return [];}
+  }
+  function saveTokens(v){
+    if(v.length)localStorage.setItem(REVOKE_KEY,JSON.stringify(v));
+    else localStorage.removeItem(REVOKE_KEY);
+  }
+  async function revokePending(){
+    if(revoking)return;
+    const pending=tokens();
+    try{saveTokens(pending);}catch{return;}
+    if(!pending.length)return;
+    revoking=true;
+    try{
+      const {bookingRelease,getBookingAppCheckToken}=await import('/booking-next/release-config.mjs?v=20261221-release');
+      if(!bookingRelease.enabled||bookingRelease.mode!=='live')return;
+      const appCheck=await getBookingAppCheckToken();
+      for(const row of pending){
+        try{
+          const r=await fetch(bookingRelease.endpoint.replace(/\/$/,'')+'/analytics/revoke',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json','X-Firebase-AppCheck':appCheck},body:JSON.stringify({token:row.token})});
+          if(r.ok)saveTokens(tokens().filter(x=>x.token!==row.token));
+        }catch{/* Retry on next page visit while declined. */}
+      }
+    }catch{}finally{revoking=false;}
+  }
+  async function serverContext(){
+    if(read()!=='accepted'||choice!=='accepted'||isExcluded()||!loaded)return null;
+    const get=field=>new Promise(resolve=>{try{window.gtag('get',ID,field,resolve);}catch{resolve(null);}});
+    try{
+      const values=await Promise.race([Promise.all([get('client_id'),get('session_id')]),new Promise(resolve=>setTimeout(()=>resolve(null),450))]);
+      if(!values||read()!=='accepted'||choice!=='accepted'||isExcluded())return null;
+      const [clientId,rawSession]=values,sessionId=Number(rawSession);
+      if(typeof clientId!=='string'||!/^\d{1,20}\.\d{1,20}$/.test(clientId)||!Number.isSafeInteger(sessionId)||sessionId<=0)return null;
+      const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+      const pending=tokens();if(pending.length>=20)return null;
+      saveTokens([...pending,{token,time:Date.now()}]);
+      return {consent:'analytics-v2',clientId,sessionId,campaignCity,token};
+    }catch{return null;}
+  }
   function start() {
-    if (choice!=='accepted'||isExcluded()) {clearCity();window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();return;}
+    if (choice!=='accepted'||isExcluded()) {void revokePending();clearCity();window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();return;}
     window['ga-disable-'+ID]=false;
     window.gtag('consent','update',{...denied,analytics_storage:'granted'});
     rememberCity();
@@ -105,9 +151,9 @@
   }
   function apply(next, persist=true) {
     choice=next;
-    if (persist) {try {localStorage.setItem(KEY,JSON.stringify({version:1,choice:next,time:Date.now()}));} catch {}}
+    if (persist) {try {localStorage.setItem(KEY,JSON.stringify({version:2,choice:next,time:Date.now()}));} catch {}}
     if(next==='accepted') start();
-    else {clearCity();window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();try{sessionStorage.removeItem('lakehouse-payment-checkout-v1');}catch{}}
+    else {void revokePending();clearCity();window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();try{sessionStorage.removeItem('lakehouse-payment-checkout-v1');}catch{}}
     if(banner) banner.hidden=true;
     if(returnFocus) {returnFocus.focus();returnFocus=null;}
     if(next==='accepted') window.dispatchEvent(new Event('lakehouse-analytics-ready'));
@@ -205,7 +251,7 @@
       document.body.prepend(status);
     }
     choice=read();render();
-    if(choice==='accepted')start();else {clearCity();eraseCookies();if(!choice)show();}
+    if(choice==='accepted')start();else {void revokePending();clearCity();eraseCookies();if(!choice)show();}
     document.addEventListener('click',e=>{
       const target=e.target.closest('button,a');if(!target)return;
       if(target.hasAttribute('data-cookie-settings')){show(true);banner.scrollIntoView({block:'start'});return;}
@@ -254,7 +300,7 @@
     window.addEventListener('pageshow',()=>{if(read()!==choice){apply(read(),false);if(!choice)show();}});
     if(choice==='accepted')window.dispatchEvent(new Event('lakehouse-analytics-ready'));
   }
-  window.lakeConsent={open:()=>show(true)};
+  window.lakeConsent={open:()=>show(true),serverContext};
   if(document.readyState==='complete'||document.getElementById('autumn-2027')?.shadowRoot)measureAutumn();
   else document.addEventListener('DOMContentLoaded',measureAutumn,{once:true});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
