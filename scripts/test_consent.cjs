@@ -1,14 +1,14 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const root=process.argv[2]||require('path').resolve(__dirname,'..');
 const code=fs.readFileSync(require('path').join(root,'analytics-consent.js'),'utf8'),KEY='lakehouse-consent-v1',ID='G-MN82629B7R';
-function page({saved,lang='sv',path='/sv/',storageFails=false,excluded=false,search='?email=secret%40example.com&utm_source=instagram&utm_medium=social',referrer='https://www.google.com/search?q=private'}={}){
+function page({saved,lang='sv',path='/sv/',storageFails=false,excluded=false,session=new Map(),search='?email=secret%40example.com&utm_source=instagram&utm_medium=social',referrer='https://www.google.com/search?q=private'}={}){
  const writes=[],scripts=[],listeners={},winListeners={},elements=[],store=new Map(saved?[[KEY,saved]]:[]);
  if(excluded)store.set('lakehouse-analytics-excluded','1');
  class Element{constructor(tag){this.tagName=tag.toUpperCase();this.dataset={};this.hidden=false;this.classList={contains:()=>false};elements.push(this);}setAttribute(){}append(...x){}prepend(){}focus(){}scrollIntoView(){}getBoundingClientRect(){return {bottom:this.hidden?0:100}}querySelector(){return new Element('button')}closest(sel){return sel==='button,a'?this:null}hasAttribute(a){return a==='data-cookie-settings'&&this.settings}addEventListener(){} }
  const doc={readyState:'complete',documentElement:{lang,style:{setProperty(){}}},body:new Element('body'),head:{appendChild:x=>scripts.push(x.src)},activeElement:null,referrer,getElementById:()=>null,createElement:t=>new Element(t),querySelector:()=>new Element('footer'),querySelectorAll:()=>[],addEventListener:(n,f)=>listeners[n]=f};
  Object.defineProperty(doc,'cookie',{get:()=> '_ga=existing; _ga_MN82629B7R=test; other=keep',set:v=>writes.push(v)});
  const window={dispatchEvent(e){winListeners[e.type]?.(e)},history:{replaceState(){}},addEventListener:(n,f)=>winListeners[n]=f};
- const ctx={window,document:doc,location:{pathname:path,origin:'https://lakehousedalarna.com',hostname:'lakehousedalarna.com',href:'https://lakehousedalarna.com'+path+search,search},localStorage:{getItem:k=>{if(storageFails)throw Error();return store.get(k)},setItem:(k,v)=>{if(storageFails)throw Error();store.set(k,v)}},URL,URLSearchParams,Date,Event,ResizeObserver:class{observe(){}}};
+ const ctx={window,document:doc,location:{pathname:path,origin:'https://lakehousedalarna.com',hostname:'lakehousedalarna.com',href:'https://lakehousedalarna.com'+path+search,search},localStorage:{getItem:k=>{if(storageFails)throw Error();return store.get(k)},setItem:(k,v)=>{if(storageFails)throw Error();store.set(k,v)}},sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},URL,URLSearchParams,Date,Event,ResizeObserver:class{observe(){}}};
  vm.runInNewContext(code,ctx);
  const click=(choice,url)=>{const e=new Element(url?'a':'button');if(url)e.href=url;else e.dataset.choice=choice;listeners.click({target:e});};
  return {window,doc,writes,scripts,store,click,winListeners,elements};
@@ -136,3 +136,24 @@ assert.equal(p.window.dataLayer.find(x=>x[0]==='config')[2].campaign_source,'goo
 p=page({saved:accepted,referrer:'https://lakehousedalarna.com/',search:'?_lh_ref=https%3A%2F%2Fchatgpt.com%2F'});
 assert.equal(p.window.dataLayer.find(x=>x[0]==='config')[2].campaign_source,'chatgpt.com');
 console.log('PASS: identifiable AI referral attribution, privacy, explicit campaign precedence and internal exclusion.');
+
+// January Meta ad labels: identical to the already live ad URL parameters.
+for(const city of ['gavle','vasteras']){
+ const campaignSession=new Map(),search='?utm_source=meta&utm_medium=paid_social&utm_campaign=januari_2027&utm_content='+city+'&email=private%40example.com';
+ p=page({path:'/sv/boka/',search,session:campaignSession,referrer:'https://l.facebook.com/'});
+ assert.equal(p.scripts.length,0);assert.equal(campaignSession.size,0);
+ p.click('accepted');const cfg=p.window.dataLayer.find(x=>x[0]==='config')[2];
+ assert.equal(cfg.campaign_source,'meta');assert.equal(cfg.campaign_medium,'paid_social');assert.equal(cfg.campaign_name,'januari_2027');assert.equal(cfg.campaign_content,city);assert.equal(cfg.campaign_city,city);assert(!JSON.stringify(cfg).includes('private'));
+ assert(p.window.dataLayer.some(x=>x[1]==='booking_page_viewed'&&x[2].campaign_city===city));
+ for(const [type,name] of [['lakehouse-booking-price-displayed','booking_price_displayed'],['lakehouse-booking-details-viewed','booking_details_viewed'],['lakehouse-booking-review-viewed','booking_review_viewed'],['lakehouse-booking-request-attempt','booking_request_attempt'],['lakehouse-booking-request-failed','booking_request_failed'],['lakehouse-payment-quote-failed','booking_quote_failed'],['lakehouse-payment-terms-accepted','booking_terms_accepted'],['lakehouse-payment-checkout-attempt','booking_checkout_attempt'],['lakehouse-payment-checkout-failed','booking_checkout_failed']]){
+  const event={detail:{sent:false,params:{email:'private@example.com'}}};p.winListeners[type](event);
+  assert(event.detail.sent);const entry=p.window.dataLayer.at(-1);assert.equal(entry[1],name);assert.equal(entry[2].campaign_city,city);assert(!JSON.stringify(entry).includes('private'));
+ }
+ p=page({saved:accepted,path:'/booking-next/booking-return.html',search:'',session:campaignSession,referrer:'https://checkout.stripe.com/'});
+ p.winListeners['lakehouse-payment-returned']({detail:{}});assert.equal(p.window.dataLayer.at(-1)[2].campaign_city,city);
+ p.click('declined');assert.equal(campaignSession.size,0);
+}
+p=page({saved:accepted,search:'?utm_source=meta&utm_medium=paid_social&utm_campaign=januari_2027&utm_content=private%40example.com'});
+assert.equal(p.window.dataLayer.find(x=>x[0]==='config')[2].campaign_content,undefined);
+assert(!JSON.stringify(p.window.dataLayer).includes('private'));
+console.log('PASS: both live ad labels, consented campaign attribution, checkout return, opt-out and privacy allowlist.');

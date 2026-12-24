@@ -217,11 +217,11 @@ function trackDateSelection() {
     if (emitCalendarAnalytics("lakehouse-booking-dates-selected", {...facts, arrival_date: arrival, departure_date: departure, stay_nights: nights,
         selection_status: nights < minimumStay(arrival) ? "below_minimum_stay" : "available"})) lastTrackedRange = key;
 }
+let lastTrackedPrice = ''; 
 let requestStarted = false;
 function startBookingRequest() {
     if (requestStarted) return;
-    requestStarted = true;
-    window.dispatchEvent(new Event("lakehouse-booking-start"));
+    requestStarted = emitCalendarAnalytics("lakehouse-booking-start", {});
 }
 
 function nightsBetween(checkIn, checkOut) {
@@ -560,6 +560,8 @@ function updateSummary() {
     }
 
     showStayTotal(estimate.total, guests, nights);
+    const priceKey = [checkIn, checkOut, guests, estimate.total].join('/');
+    if (priceKey !== lastTrackedPrice && emitCalendarAnalytics('lakehouse-booking-price-displayed', {})) lastTrackedPrice = priceKey;
     window.lakeHouseEuro?.render(estimate.total, currentLanguage());
     summaryStatus.textContent = tr("Looks available");
     priceEstimate.hidden = true;
@@ -895,6 +897,7 @@ form.addEventListener("submit", async (event) => {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 20000);
         try {
+            window.dispatchEvent(new Event('lakehouse-booking-request-attempt'));
             const response = await fetch("https://api.web3forms.com/submit", {
                 method: "POST",
                 headers: {"Content-Type":"application/json", "Accept":"application/json"},
@@ -913,6 +916,7 @@ form.addEventListener("submit", async (event) => {
             helpText.textContent = tr("Thank you — we have received your request. We will reply personally. Your stay is not confirmed yet.");
             window.dispatchEvent(new Event("lakehouse-booking-received"));
         } catch {
+            window.dispatchEvent(new Event('lakehouse-booking-request-failed'));
             helpText.textContent = tr("We could not confirm receipt of your request. Your details are still here. Please try again or send it by email.");
             helpText.classList.add("error");
             emailFallback.hidden = false;
@@ -1000,7 +1004,7 @@ if (typeof IntersectionObserver !== "undefined") {
         if (calendarInView) trackCalendarMonth();
     }).observe(calendarGrid);
 }
-window.addEventListener("lakehouse-analytics-ready", trackCalendarMonth);
+window.addEventListener("lakehouse-analytics-ready", () => {trackCalendarMonth();trackDateSelection();updateSummary();});
 
 updateHelpTextDefault();
 updateCalendarStatus();

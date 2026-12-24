@@ -21,7 +21,7 @@ if(typeof document!=='undefined'){
   if(valid&&consent&&['return','cancel'].includes(state)){
    const event=state==='return'?'lakehouse-payment-returned':'lakehouse-payment-cancelled';
    window.addEventListener('lakehouse-analytics-ready',()=>window.dispatchEvent(new CustomEvent(event)),{once:true});
-   const tag=document.createElement('script');tag.src='/analytics-consent.js?v=20261221-booking-funnel';tag.async=true;document.head.append(tag);
+   const tag=document.createElement('script');tag.src='/analytics-consent.js?v=20261224-attribution';tag.async=true;document.head.append(tag);
   }
  }catch{/* No tracking without storage and consent. */}
 

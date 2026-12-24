@@ -1,4 +1,4 @@
-import {mountSecureBooking} from './secure-booking-client.mjs?v=20261222-journey';
+import {mountSecureBooking} from './secure-booking-client.mjs?v=20261224-attribution';
 import {bookingRelease,getBookingAppCheckToken} from './release-config.mjs?v=20261221-live-1';
 // Loading the optional payment panel must never affect the existing enquiry.
 try{

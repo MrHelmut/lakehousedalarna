@@ -5,6 +5,21 @@
   if (/^\/(?:index\.html|house\.html|booking\.html)?$/.test(location.pathname)) return;
   const ID = 'G-MN82629B7R', KEY = 'lakehouse-consent-v1', AGE = 180 * 86400000;
   const INTERNAL='lakehouse-analytics-excluded';
+  const CITY_KEY='lakehouse-campaign-city-v1', CITY_AGE=2*60*60*1000;
+  const approvedCity=value=>['gavle','vasteras'].includes(value)?value:'';
+  let campaignCity='';
+  function clearCity(){campaignCity='';try{sessionStorage.removeItem(CITY_KEY);}catch{}}
+  function rememberCity(){
+    const source=query.get('utm_source'), medium=query.get('utm_medium'), name=query.get('utm_campaign');
+    if(name==='januari_2027'&&source==='meta'&&medium==='paid_social'){
+      campaignCity=approvedCity(query.get('utm_content'));
+      try{if(campaignCity)sessionStorage.setItem(CITY_KEY,JSON.stringify({city:campaignCity,time:Date.now()}));else sessionStorage.removeItem(CITY_KEY);}catch{}
+      return;
+    }
+    if(source||medium||name){clearCity();return;}
+    try{const origin=new URL(referrer).origin;if(origin!==location.origin&&origin!=='https://checkout.stripe.com'){clearCity();return;}}catch{}
+    try{const item=JSON.parse(sessionStorage.getItem(CITY_KEY)||'null');if(item&&item.time<=Date.now()&&Date.now()-item.time<CITY_AGE)campaignCity=approvedCity(item.city);else clearCity();}catch{}
+  }
   const query=new URLSearchParams(location.search);
   let excluded=false, exclusionSaved=true;
   try {
@@ -54,9 +69,10 @@
     });
   }
   function start() {
-    if (choice!=='accepted'||isExcluded()) {window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();return;}
+    if (choice!=='accepted'||isExcluded()) {clearCity();window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();return;}
     window['ga-disable-'+ID]=false;
     window.gtag('consent','update',{...denied,analytics_storage:'granted'});
+    rememberCity();
     if (loaded) return;
     loaded=true;
     // Drop arbitrary queries and fragments, including contact/form content.
@@ -69,28 +85,29 @@
     let refHost='';
     try {refHost=new URL(referrer).hostname.toLowerCase();}catch{}
     const knownAi=value=>typeof value==='string' && Object.hasOwn(aiSources,value.toLowerCase()) ? aiSources[value.toLowerCase()] : '';
-    const regularSource=['google','bing','instagram','facebook','facebook.com','newsletter','dalarna.nu'].includes(source);
+    const regularSource=['google','bing','instagram','facebook','facebook.com','meta','newsletter','dalarna.nu'].includes(source);
     const aiSource=knownAi(source)||(!regularSource&&!source?knownAi(refHost):'');
     if(regularSource)campaign.campaign_source=source;
     else if(aiSource)campaign.campaign_source=aiSource;
     if(['organic','social','paid_social','cpc','email','referral','paid_referral'].includes(medium))campaign.campaign_medium=medium;
     else if(aiSource)campaign.campaign_medium='referral';
     // Only approved public campaign labels; never forward arbitrary query content.
-    if(['foretagspresentation_2026','dalarna_nu','skivm_2027_muenchen','vinter_2027_januari'].includes(query.get('utm_campaign')))campaign.campaign_name=query.get('utm_campaign');
-    if(['artikel','facebook_inlagg'].includes(query.get('utm_content')))campaign.campaign_content=query.get('utm_content');
+    if(['foretagspresentation_2026','dalarna_nu','skivm_2027_muenchen','vinter_2027_januari','januari_2027'].includes(query.get('utm_campaign')))campaign.campaign_name=query.get('utm_campaign');
+    if(['artikel','facebook_inlagg'].includes(query.get('utm_content'))|| (source==='meta'&&medium==='paid_social'&&query.get('utm_campaign')==='januari_2027'&&approvedCity(query.get('utm_content'))))campaign.campaign_content=query.get('utm_content');
     window.gtag('config',ID,{
       send_page_view:true,page_location:location.origin+location.pathname,page_referrer:referrer,
-      ...campaign,site_language:lang(),allow_google_signals:false,allow_ad_personalization_signals:false,
+      ...campaign,...(campaignCity?{campaign_city:campaignCity}:{}),site_language:lang(),allow_google_signals:false,allow_ad_personalization_signals:false,
       cookie_expires:AGE/1000,cookie_update:false,cookie_flags:'SameSite=Lax;Secure'
     });
     const tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+ID;
     tag.id='lakehouse-ga';document.head.appendChild(tag);
+    if(/^\/(?:sv\/boka|en\/booking|de\/buchen|nl\/boeken|fr\/reservation)\/?$/.test(location.pathname))track('booking_page_viewed',{placement:'booking_form'});
   }
   function apply(next, persist=true) {
     choice=next;
     if (persist) {try {localStorage.setItem(KEY,JSON.stringify({version:1,choice:next,time:Date.now()}));} catch {}}
     if(next==='accepted') start();
-    else {window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();try{sessionStorage.removeItem('lakehouse-payment-checkout-v1');}catch{}}
+    else {clearCity();window['ga-disable-'+ID]=true;window.gtag('consent','update',denied);eraseCookies();try{sessionStorage.removeItem('lakehouse-payment-checkout-v1');}catch{}}
     if(banner) banner.hidden=true;
     if(returnFocus) {returnFocus.focus();returnFocus=null;}
     if(next==='accepted') window.dispatchEvent(new Event('lakehouse-analytics-ready'));
@@ -110,7 +127,7 @@
   function track(event,params) {
     if(read()!==choice)apply(read(),false);
     if(choice!=='accepted'||isExcluded())return;
-    window.gtag('event',event,{send_to:ID,site_language:lang(),...params});
+    window.gtag('event',event,{send_to:ID,site_language:lang(),...(campaignCity?{campaign_city:campaignCity}:{}),...params});
     return true;
   }
   function measureAutumn() {
@@ -188,7 +205,7 @@
       document.body.prepend(status);
     }
     choice=read();render();
-    if(choice==='accepted')start();else {eraseCookies();if(!choice)show();}
+    if(choice==='accepted')start();else {clearCity();eraseCookies();if(!choice)show();}
     document.addEventListener('click',e=>{
       const target=e.target.closest('button,a');if(!target)return;
       if(target.hasAttribute('data-cookie-settings')){show(true);banner.scrollIntoView({block:'start'});return;}
@@ -209,15 +226,27 @@
     window.addEventListener('lakehouse-calendar-month-viewed',e=>trackCalendar(e,'view_calendar_month'));
     window.addEventListener('lakehouse-calendar-date-selected',e=>trackCalendar(e,'select_calendar_date'));
     window.addEventListener('lakehouse-booking-dates-selected',e=>trackCalendar(e,'select_booking_dates'));
-    window.addEventListener('lakehouse-booking-start',e=>{const sent=track('start_booking_request',{placement:'booking_form'});if(e.detail)e.detail.sent=Boolean(sent);});
+    window.addEventListener('lakehouse-booking-start',e=>{const sent=track('start_booking_request',{placement:'booking_form'});if(e?.detail)e.detail.sent=Boolean(sent);});
+    const journeyEvents=Object.freeze({
+      'lakehouse-booking-price-displayed':'booking_price_displayed',
+      'lakehouse-booking-details-viewed':'booking_details_viewed',
+      'lakehouse-booking-review-viewed':'booking_review_viewed',
+      'lakehouse-booking-request-attempt':'booking_request_attempt',
+      'lakehouse-booking-request-failed':'booking_request_failed'
+    });
+    for(const [type,name] of Object.entries(journeyEvents))window.addEventListener(type,e=>{const sent=track(name,{placement:'booking_form'});if(e?.detail)e.detail.sent=Boolean(sent);});
     const paymentEvents=Object.freeze({
       'lakehouse-payment-quote':'booking_quote_verified',
+      'lakehouse-payment-quote-failed':'booking_quote_failed',
+      'lakehouse-payment-terms-accepted':'booking_terms_accepted',
+      'lakehouse-payment-checkout-attempt':'booking_checkout_attempt',
+      'lakehouse-payment-checkout-failed':'booking_checkout_failed',
       'lakehouse-payment-checkout-open':'booking_checkout_opened',
       'lakehouse-payment-returned':'booking_payment_returned',
       'lakehouse-payment-cancelled':'booking_payment_cancelled'
     });
     for(const [type,name] of Object.entries(paymentEvents)){
-      window.addEventListener(type,e=>{const sent=track(name,{placement:'secure_booking',page_location:location.origin+location.pathname,page_referrer:referrer});if(e.detail)e.detail.sent=Boolean(sent);});
+      window.addEventListener(type,e=>{const sent=track(name,{placement:'secure_booking',page_location:location.origin+location.pathname,page_referrer:referrer});if(e?.detail)e.detail.sent=Boolean(sent);});
     }
     window.addEventListener('lakehouse-booking-received',()=>track('submit_booking_request',{placement:'booking_form',delivery_method:'web3forms',delivery_status:'received'}));
     window.addEventListener('lakehouse-booking-submit',()=>track('booking_request_email_handoff',{placement:'booking_form',delivery_method:'email_app',delivery_status:'handoff'}));
