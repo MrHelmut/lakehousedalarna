@@ -89,7 +89,7 @@
     if(!pending.length)return;
     revoking=true;
     try{
-      const {bookingRelease,getBookingAppCheckToken}=await import('/booking-next/release-config.mjs?v=20261221-release');
+      const {bookingRelease,getBookingAppCheckToken}=await import('/booking-next/release-config.mjs?v=20261221-live-1');
       if(!bookingRelease.enabled||bookingRelease.mode!=='live')return;
       const appCheck=await getBookingAppCheckToken();
       for(const row of pending){
