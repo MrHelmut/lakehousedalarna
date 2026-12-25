@@ -103,5 +103,26 @@
     "source": "https://www.bjursas.com/",
     "license": "Bjursås · endast förhandsvisning, publiceringsrätt ej klarerad",
     "original_url": "https://www.bjursas.com/userfiles/images/Toppbilder/bjursas_skicenter_stillbilder_fotografering_2_2%20-%20webb.jpg"
+  },
+  "event-dalhalla": {
+    "name": "Dalhalla",
+    "url": "/images/explore-preview/event-dalhalla.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dalhalla_overview.JPG",
+    "license": "Johannes Scherman · CC BY 3.0 · resized, cropped in display",
+    "original_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Dalhalla_overview.JPG/960px-Dalhalla_overview.JPG"
+  },
+  "event-tegera": {
+    "name": "Tegera Arena",
+    "url": "/images/explore-preview/event-tegera.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Ejendals_Arena_interior.jpg",
+    "license": "Petey21 · CC0 1.0 · resized, cropped in display",
+    "original_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Ejendals_Arena_interior.jpg/960px-Ejendals_Arena_interior.jpg"
+  },
+  "event-lugnet": {
+    "name": "Lugnet",
+    "url": "/images/explore-preview/event-lugnet.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Lugnet_Falun.jpg",
+    "license": "Matthias Wilke · Public domain · resized, cropped in display",
+    "original_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/03/Lugnet_Falun.jpg/960px-Lugnet_Falun.jpg"
   }
 }
