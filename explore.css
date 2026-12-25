@@ -6,4 +6,6 @@ header{flex-wrap:wrap}.language-nav{gap:5px!important;margin-left:auto}.language
 @media(max-width:400px){header .brand{font-size:18px}.language-nav a{min-width:30px;min-height:36px}header .brand span{font-size:8px}}
 
 /* Concert and event guide only. */
-#evenemang .event-subheading{margin:38px 0 16px;font-size:23px}#evenemang .event-links{list-style:none;padding:0;margin:0}#evenemang .event-links li+li{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}#evenemang .event-links h4{font-size:14px;line-height:1.4;margin:0 0 7px;overflow-wrap:anywhere}#evenemang .event-links h4 a{text-decoration:underline;text-underline-offset:3px}#evenemang .event-links .meta{margin:0 0 5px!important}#evenemang .event-links p{font-size:12px;line-height:1.7;color:var(--muted);margin:0}#evenemang .event-note{font-size:12px;color:var(--muted);margin:25px 0 0}#evenemang .button{gap:16px;align-items:center}#evenemang .card h3{overflow-wrap:anywhere}
+#evenemang .event-subheading{margin:38px 0 16px;font-size:23px}#evenemang .event-note{font-size:12px;color:var(--muted);margin:25px 0 0}#evenemang .button{gap:16px;align-items:center}#evenemang .card h3{overflow-wrap:anywhere}
+
+#evenemang .event-card-midsommar .photo img{object-position:center 72%}#evenemang .event-note+.event-note{margin-top:8px}
