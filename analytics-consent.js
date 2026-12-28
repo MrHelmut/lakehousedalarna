@@ -274,13 +274,21 @@
     window.addEventListener('lakehouse-booking-dates-selected',e=>trackCalendar(e,'select_booking_dates'));
     window.addEventListener('lakehouse-booking-start',e=>{const sent=track('start_booking_request',{placement:'booking_form'});if(e?.detail)e.detail.sent=Boolean(sent);});
     const journeyEvents=Object.freeze({
-      'lakehouse-booking-price-displayed':'booking_price_displayed',
       'lakehouse-booking-details-viewed':'booking_details_viewed',
       'lakehouse-booking-review-viewed':'booking_review_viewed',
       'lakehouse-booking-request-attempt':'booking_request_attempt',
       'lakehouse-booking-request-failed':'booking_request_failed'
     });
     for(const [type,name] of Object.entries(journeyEvents))window.addEventListener(type,e=>{const sent=track(name,{placement:'booking_form'});if(e?.detail)e.detail.sent=Boolean(sent);});
+    window.addEventListener('lakehouse-booking-guests-changed', e=>{
+      const field=e.detail?.params?.guest_field;
+      if(field==='adults'||field==='children') e.detail.sent=Boolean(track('booking_guests_changed',{placement:'booking_form',guest_field:field}));
+    });
+    window.addEventListener('lakehouse-booking-price-displayed', e=>{
+      const mode=e.detail?.params?.guest_selection;
+      const sent=track('booking_price_displayed',{placement:'booking_form',guest_selection:['default','changed','restored'].includes(mode)?mode:'unknown'});
+      if(e.detail)e.detail.sent=Boolean(sent);
+    });
     const paymentEvents=Object.freeze({
       'lakehouse-payment-quote':'booking_quote_verified',
       'lakehouse-payment-quote-failed':'booking_quote_failed',

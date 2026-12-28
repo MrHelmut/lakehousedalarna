@@ -217,7 +217,8 @@ function trackDateSelection() {
     if (emitCalendarAnalytics("lakehouse-booking-dates-selected", {...facts, arrival_date: arrival, departure_date: departure, stay_nights: nights,
         selection_status: nights < minimumStay(arrival) ? "below_minimum_stay" : "available"})) lastTrackedRange = key;
 }
-let lastTrackedPrice = ''; 
+let lastTrackedPrice = '';
+let guestSelection = 'default';
 let requestStarted = false;
 function startBookingRequest() {
     if (requestStarted) return;
@@ -561,7 +562,7 @@ function updateSummary() {
 
     showStayTotal(estimate.total, guests, nights);
     const priceKey = [checkIn, checkOut, guests, estimate.total].join('/');
-    if (priceKey !== lastTrackedPrice && emitCalendarAnalytics('lakehouse-booking-price-displayed', {})) lastTrackedPrice = priceKey;
+    if (priceKey !== lastTrackedPrice && emitCalendarAnalytics('lakehouse-booking-price-displayed', {guest_selection: guestSelection})) lastTrackedPrice = priceKey;
     window.lakeHouseEuro?.render(estimate.total, currentLanguage());
     summaryStatus.textContent = tr("Looks available");
     priceEstimate.hidden = true;
@@ -946,8 +947,17 @@ function handleRequestInteraction(event) {
 }
 form.addEventListener("input", handleRequestInteraction);
 form.addEventListener("change", handleRequestInteraction);
-adultsInput.addEventListener("change", syncPartyComposition);
-childrenInput.addEventListener("change", syncPartyComposition);
+function handleGuestChange(event) {
+    if (event.isTrusted) {
+        guestSelection = 'changed';
+        emitCalendarAnalytics('lakehouse-booking-guests-changed', {
+            guest_field: event.target === adultsInput ? 'adults' : 'children'
+        });
+    }
+    syncPartyComposition();
+}
+adultsInput.addEventListener("change", handleGuestChange);
+childrenInput.addEventListener("change", handleGuestChange);
 
 prevButton.addEventListener("click", () => moveMonth(-1));
 nextButton.addEventListener("click", () => moveMonth(1));
@@ -1006,6 +1016,8 @@ if (typeof IntersectionObserver !== "undefined") {
 }
 window.addEventListener("lakehouse-analytics-ready", () => {trackCalendarMonth();trackDateSelection();updateSummary();});
 
+if (!adultsInput.value) syncGuestControls("2");
+else guestSelection = 'restored';
 updateHelpTextDefault();
 updateCalendarStatus();
 renderCalendar();
